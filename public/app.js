@@ -115,6 +115,7 @@ function ligarFeed() {
   document.querySelectorAll(".video-card").forEach((card) => {
     observador.observe(card);
     const video = card.querySelector("video");
+    if (!video) return;
     video.addEventListener("click", () => video.paused ? video.play() : video.pause());
     card.querySelector("[data-som]").addEventListener("click", (ev) => {
       somLigado = video.muted;
