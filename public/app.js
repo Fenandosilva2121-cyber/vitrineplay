@@ -1,0 +1,627 @@
+// VitrinePlay (nome provisório) — frontend mobile-first, rotas por hash
+// (atualizar a página mantém a tela: #/seguindo, #/loja/@x, #/conta...)
+"use strict";
+
+const app = document.getElementById("app");
+let EU = null; // perfil logado ou null
+let observador = null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const preco = (centavos) => centavos == null ? "" :
+  (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const inicial = (nome) => esc((nome || "?").trim().charAt(0).toUpperCase());
+
+function aviso(texto) {
+  const el = document.getElementById("aviso");
+  el.textContent = texto;
+  el.classList.add("mostrar");
+  clearTimeout(aviso._t);
+  aviso._t = setTimeout(() => el.classList.remove("mostrar"), 2600);
+}
+
+async function api(caminho, opcoes = {}) {
+  const r = await fetch("/api" + caminho, {
+    headers: opcoes.body instanceof FormData ? {} : { "content-type": "application/json" },
+    ...opcoes,
+    body: opcoes.body && !(opcoes.body instanceof FormData)
+      ? JSON.stringify(opcoes.body) : opcoes.body,
+  });
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(dados.erro || "Algo deu errado. Tente de novo.");
+  return dados;
+}
+
+function avatarHtml(perfil, classe = "avatar") {
+  return perfil.logo_url
+    ? `<img class="${classe}" src="${esc(perfil.logo_url)}" alt="Logomarca de ${esc(perfil.display_name)}">`
+    : `<div class="${classe}" aria-hidden="true">${inicial(perfil.display_name)}</div>`;
+}
+
+function botaoSeguir(loja) {
+  if (EU && EU.id === loja.id) return "";
+  return `<button class="btn-seguir ${loja.eu_sigo ? "seguindo" : ""}"
+    data-seguir="${loja.id}">${loja.eu_sigo ? "Seguindo" : "Seguir"}</button>`;
+}
+
+async function alternarSeguir(botao) {
+  if (!EU) { location.hash = "#/entrar"; return; }
+  botao.disabled = true;
+  try {
+    const r = await api(`/seguir/${botao.dataset.seguir}`, { method: "POST" });
+    document.querySelectorAll(`[data-seguir="${botao.dataset.seguir}"]`).forEach((b) => {
+      b.textContent = r.seguindo ? "Seguindo" : "Seguir";
+      b.classList.toggle("seguindo", r.seguindo);
+    });
+    document.querySelectorAll("[data-seguidores]").forEach((el) => el.textContent = r.seguidores);
+  } catch (e) { aviso(e.message); }
+  botao.disabled = false;
+}
+
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-seguir]");
+  if (b) alternarSeguir(b);
+});
+
+// ---------- Feed ----------
+function cardVideo(v) {
+  const loja = v.loja;
+  const whats = loja.whatsapp
+    ? `<br><a class="btn-whats" target="_blank" rel="noopener"
+         href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬 Chamar no WhatsApp</a>` : "";
+  return `<section class="video-card" data-video="${v.id}">
+    <video src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""}
+      loop muted playsinline preload="metadata"></video>
+    <div class="video-info">
+      <div class="video-loja">
+        <a href="#/loja/${esc(loja.username)}">${avatarHtml(loja)}</a>
+        <div>
+          <a class="nome" href="#/loja/${esc(loja.username)}">${esc(loja.display_name)}</a>
+          <div class="user">@${esc(loja.username)} · <span data-seguidores>${loja.seguidores}</span> seguidores</div>
+        </div>
+        ${botaoSeguir(loja)}
+      </div>
+      <div class="video-titulo">${esc(v.title)}</div>
+      ${v.description ? `<div class="video-desc">${esc(v.description)}</div>` : ""}
+      ${v.price_cents != null ? `<span class="video-preco">${preco(v.price_cents)}</span>` : ""}
+      ${whats}
+    </div>
+    <div class="video-acoes">
+      <button class="acao ${v.eu_curti ? "curtido" : ""}" data-curtir="${v.id}" aria-label="Curtir">
+        ♥<small data-curtidas>${v.curtidas}</small></button>
+      <button class="acao" data-som aria-label="Som ligado/desligado">🔇</button>
+      <button class="acao" data-compartilhar="${esc(loja.username)}" aria-label="Compartilhar loja">↗</button>
+    </div>
+  </section>`;
+}
+
+function ligarFeed() {
+  if (observador) observador.disconnect();
+  observador = new IntersectionObserver((entradas) => {
+    for (const e of entradas) {
+      const video = e.target.querySelector("video");
+      if (!video) continue;
+      if (e.isIntersecting && e.intersectionRatio > 0.6) video.play().catch(() => {});
+      else video.pause();
+    }
+  }, { threshold: [0.6] });
+  document.querySelectorAll(".video-card").forEach((card) => {
+    observador.observe(card);
+    const video = card.querySelector("video");
+    video.addEventListener("click", () => video.paused ? video.play() : video.pause());
+    card.querySelector("[data-som]").addEventListener("click", (ev) => {
+      video.muted = !video.muted;
+      ev.currentTarget.textContent = video.muted ? "🔇" : "🔊";
+    });
+    card.querySelector("[data-curtir]").addEventListener("click", async (ev) => {
+      if (!EU) { location.hash = "#/entrar"; return; }
+      const botao = ev.currentTarget;
+      try {
+        const r = await api(`/videos/${botao.dataset.curtir}/curtir`, { method: "POST" });
+        botao.classList.toggle("curtido", r.curtiu);
+        botao.querySelector("[data-curtidas]").textContent = r.curtidas;
+      } catch (err) { aviso(err.message); }
+    });
+    card.querySelector("[data-compartilhar]").addEventListener("click", async (ev) => {
+      const link = `${location.origin}/#/loja/${ev.currentTarget.dataset.compartilhar}`;
+      if (navigator.share) navigator.share({ title: "VitrinePlay", url: link }).catch(() => {});
+      else { await navigator.clipboard.writeText(link).catch(() => {}); aviso("Link da loja copiado!"); }
+    });
+  });
+}
+
+async function telaFeed(seguindo) {
+  app.className = "feed";
+  app.innerHTML = `<div class="vazio"><h2>Carregando vídeos…</h2></div>`;
+  try {
+    const { videos } = await api(seguindo ? "/seguindo" : "/feed");
+    if (!videos.length) {
+      app.innerHTML = `<div class="vazio"><h2>${seguindo ? "Nada por aqui ainda" : "Nenhum vídeo ainda"}</h2>
+        <p>${seguindo
+          ? "Siga lojas para ver os vídeos delas nesta aba."
+          : "As lojas ainda não postaram. Se você tem loja, poste o primeiro vídeo!"}</p>
+        <a class="btn pequeno" style="margin-top:18px" href="#/${seguindo ? "buscar" : "conta?enviar=1"}">
+          ${seguindo ? "Buscar lojas" : "Enviar vídeo"}</a></div>`;
+      return;
+    }
+    app.innerHTML = `<div class="feed-lista">${videos.map(cardVideo).join("")}</div>`;
+    ligarFeed();
+  } catch (e) {
+    if (!EU && seguindo) { location.hash = "#/entrar"; return; }
+    app.innerHTML = `<div class="vazio"><h2>Ops</h2><p>${esc(e.message)}</p></div>`;
+  }
+}
+
+// ---------- Busca ----------
+async function telaBuscar() {
+  app.className = "";
+  app.innerHTML = `<div class="pagina"><h1>Buscar lojas</h1>
+    <input id="busca" type="search" placeholder="Nome da loja ou @usuário" autocomplete="off">
+    <div id="resultado"><p class="suave" style="margin-top:16px">Carregando lojas…</p></div></div>`;
+  const resultado = document.getElementById("resultado");
+  let timer;
+  async function buscar(q) {
+    try {
+      const { lojas } = await api("/lojas?q=" + encodeURIComponent(q));
+      resultado.innerHTML = lojas.length ? lojas.map((l) => `
+        <div class="loja-linha">
+          <a href="#/loja/${esc(l.username)}">${avatarHtml(l)}</a>
+          <div class="info">
+            <a class="nome" href="#/loja/${esc(l.username)}">${esc(l.display_name)}</a>
+            <div class="user">@${esc(l.username)} · ${l.seguidores} seguidores</div>
+          </div>${botaoSeguir(l)}
+        </div>`).join("")
+        : `<p class="suave" style="margin-top:16px">Nenhuma loja encontrada.</p>`;
+    } catch (e) { resultado.innerHTML = `<p class="suave">${esc(e.message)}</p>`; }
+  }
+  document.getElementById("busca").addEventListener("input", (ev) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => buscar(ev.target.value), 300);
+  });
+  buscar("");
+}
+
+// ---------- Perfil público ----------
+async function telaLoja(username) {
+  app.className = "";
+  app.innerHTML = `<div class="vazio"><h2>Carregando perfil…</h2></div>`;
+  try {
+    const { loja, videos } = await api("/lojas/" + encodeURIComponent(username));
+    app.innerHTML = `<div class="pagina">
+      <div class="perfil-topo">
+        ${avatarHtml(loja)}
+        <h1>${esc(loja.display_name)}</h1>
+        <div class="suave">@${esc(loja.username)}</div>
+        ${loja.bio ? `<p style="margin-top:10px">${esc(loja.bio)}</p>` : ""}
+        <div class="numeros">
+          <div><b>${videos.length}</b><span>vídeos</span></div>
+          <div><b data-seguidores>${loja.seguidores}</b><span>seguidores</span></div>
+          <div><b>${loja.seguindo}</b><span>seguindo</span></div>
+        </div>
+        ${EU && EU.id === loja.id
+          ? `<a class="btn pequeno secundario" href="#/conta">Editar minha conta</a>`
+          : botaoSeguir(loja)}
+        ${loja.whatsapp ? `<div><a class="btn-whats" target="_blank" rel="noopener"
+          href="https://wa.me/${esc(loja.whatsapp)}">💬 WhatsApp da loja</a></div>` : ""}
+      </div>
+      <div class="grade">${videos.map((v) => `
+        <button class="mini" data-abrir-video="${esc(v.video_url)}" data-titulo="${esc(v.title)}">
+          ${v.cover_url ? `<img src="${esc(v.cover_url)}" alt="">`
+            : `<video src="${esc(v.video_url)}#t=0.1" muted playsinline preload="metadata"></video>`}
+          ${v.status === "oculto" ? `<span class="oculto">oculto</span>` : ""}
+          <span class="mini-titulo">${esc(v.title)}${v.price_cents != null ? " · " + preco(v.price_cents) : ""}</span>
+        </button>`).join("") || `<p class="suave">Nenhum vídeo postado ainda.</p>`}
+      </div></div>`;
+    ligarGrade();
+  } catch (e) {
+    app.innerHTML = `<div class="vazio"><h2>Perfil não encontrado</h2><p>${esc(e.message)}</p></div>`;
+  }
+}
+
+function ligarGrade() {
+  document.querySelectorAll("[data-abrir-video]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const modal = document.createElement("div");
+      modal.className = "modal";
+      modal.innerHTML = `<div class="caixa">
+        <button class="fechar" aria-label="Fechar">✕</button>
+        <video src="${esc(b.dataset.abrirVideo)}" controls autoplay playsinline></video></div>`;
+      modal.querySelector(".fechar").onclick = () => modal.remove();
+      modal.onclick = (ev) => { if (ev.target === modal) modal.remove(); };
+      document.body.appendChild(modal);
+    }));
+}
+
+// ---------- Login / Cadastro ----------
+function telaEntrar() {
+  app.className = "";
+  app.innerHTML = `<div class="pagina"><h1>Entrar</h1>
+    <form id="form-entrar" class="cartao">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" required autocomplete="email" placeholder="voce@email.com">
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" required autocomplete="current-password" placeholder="Sua senha">
+      <div class="erro" id="erro"></div>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+    <p class="link-centro">Ainda não tem conta? <a href="#/cadastro">Criar conta grátis</a></p></div>`;
+  document.getElementById("form-entrar").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const erro = document.getElementById("erro");
+    try {
+      const r = await api("/auth/login", { method: "POST", body: {
+        email: document.getElementById("email").value,
+        password: document.getElementById("senha").value } });
+      EU = r.perfil;
+      aviso(`Bem-vindo(a), ${EU.display_name}!`);
+      location.hash = "#/";
+    } catch (e) { erro.textContent = e.message; erro.style.display = "block"; }
+  };
+}
+
+function telaCadastro() {
+  app.className = "";
+  let tipo = "usuario";
+  app.innerHTML = `<div class="pagina"><h1>Criar conta grátis</h1>
+    <form id="form-cadastro" class="cartao">
+      <label>Você é…</label>
+      <div class="tipo-escolha">
+        <button type="button" data-tipo="usuario" class="ativo">🛍️ Comprador<small>ver vídeos e seguir lojas</small></button>
+        <button type="button" data-tipo="loja">🏪 Loja<small>postar vídeos dos produtos</small></button>
+      </div>
+      <label for="nome" id="rotulo-nome">Seu nome</label>
+      <input id="nome" required maxlength="60" placeholder="Como você quer aparecer">
+      <label for="username">Usuário (@)</label>
+      <input id="username" required maxlength="30" placeholder="ex.: minhaloja"
+        pattern="[a-z0-9_]{3,30}" title="3 a 30 letras minúsculas, números ou _">
+      <label for="whats">WhatsApp (opcional)</label>
+      <input id="whats" type="tel" placeholder="DDD + número">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" required autocomplete="email" placeholder="voce@email.com">
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" required minlength="6" autocomplete="new-password"
+        placeholder="Pelo menos 6 caracteres">
+      <div class="erro" id="erro"></div>
+      <button class="btn" type="submit">Criar conta</button>
+    </form>
+    <p class="link-centro">Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
+  document.querySelectorAll("[data-tipo]").forEach((b) => b.onclick = () => {
+    tipo = b.dataset.tipo;
+    document.querySelectorAll("[data-tipo]").forEach((x) => x.classList.toggle("ativo", x === b));
+    document.getElementById("rotulo-nome").textContent =
+      tipo === "loja" ? "Nome da loja (nome do perfil)" : "Seu nome";
+  });
+  document.getElementById("form-cadastro").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const erro = document.getElementById("erro");
+    try {
+      const r = await api("/auth/register", { method: "POST", body: {
+        tipo,
+        display_name: document.getElementById("nome").value,
+        username: document.getElementById("username").value,
+        whatsapp: document.getElementById("whats").value,
+        email: document.getElementById("email").value,
+        password: document.getElementById("senha").value } });
+      EU = r.perfil;
+      aviso("Conta criada! 🎉");
+      location.hash = tipo === "loja" ? "#/conta" : "#/";
+    } catch (e) { erro.textContent = e.message; erro.style.display = "block"; }
+  };
+}
+
+// ---------- Minha conta ----------
+async function telaConta(params) {
+  if (!EU) { location.hash = "#/entrar"; return; }
+  app.className = "";
+  const ehLoja = ["loja", "adm"].includes(EU.role);
+  app.innerHTML = `<div class="pagina">
+    <div class="perfil-topo">
+      ${avatarHtml(EU)}
+      <h1>${esc(EU.display_name)}</h1>
+      <div class="suave">@${esc(EU.username)} · ${esc(EU.email)}</div>
+      <div class="suave">${EU.role === "adm" ? "Administrador" : ehLoja ? "Conta de loja" : "Conta de comprador"}</div>
+      <div class="numeros">
+        <div><b data-seguidores>${EU.seguidores}</b><span>seguidores</span></div>
+        <div><b>${EU.seguindo}</b><span>seguindo</span></div>
+      </div>
+      <a class="chip" href="#/loja/${esc(EU.username)}">Ver meu perfil público</a>
+      ${EU.role === "adm" ? `<a class="chip" href="#/adm">Painel ADM</a>` : ""}
+    </div>
+
+    ${!ehLoja ? `<div class="cartao"><h2>Quer vender aqui?</h2>
+      <p class="suave">Ative sua loja para postar vídeos dos seus produtos, com logomarca e botão de seguir.</p>
+      <button class="btn" id="virar-loja">Ativar minha loja grátis</button></div>` : ""}
+
+    ${ehLoja ? `<div class="cartao" id="enviar">
+      <h2>📹 Enviar vídeo de produto</h2>
+      <form id="form-video">
+        <label for="video-arquivo">Vídeo (até 2 minutos; o ideal é até 60 segundos)</label>
+        <input id="video-arquivo" type="file" accept="video/mp4,video/webm,video/quicktime" required>
+        <label for="video-titulo">Título do produto</label>
+        <input id="video-titulo" required maxlength="120" placeholder="Ex.: Tênis de corrida nº 38 ao 43">
+        <label for="video-preco">Preço (opcional)</label>
+        <input id="video-preco" inputmode="decimal" placeholder="Ex.: 149,90">
+        <label for="video-desc">Descrição (opcional)</label>
+        <textarea id="video-desc" maxlength="500" placeholder="Detalhes, tamanhos, entrega…"></textarea>
+        <div class="erro" id="erro-video"></div>
+        <div class="sucesso" id="ok-video"></div>
+        <button class="btn" type="submit" id="btn-enviar">Publicar vídeo</button>
+      </form></div>
+    <div class="cartao"><h2>Meus vídeos</h2><div id="meus-videos">
+      <p class="suave">Carregando…</p></div></div>` : ""}
+
+    <div class="cartao"><h2>Editar perfil</h2>
+      <form id="form-perfil">
+        <label for="perfil-nome">${ehLoja ? "Nome da loja" : "Seu nome"}</label>
+        <input id="perfil-nome" required maxlength="60" value="${esc(EU.display_name)}">
+        <label for="perfil-bio">Descrição</label>
+        <textarea id="perfil-bio" maxlength="300" placeholder="Conte sobre ${ehLoja ? "sua loja" : "você"}…">${esc(EU.bio)}</textarea>
+        <label for="perfil-whats">WhatsApp</label>
+        <input id="perfil-whats" type="tel" value="${esc(EU.whatsapp)}" placeholder="DDD + número">
+        <div class="erro" id="erro-perfil"></div>
+        <button class="btn secundario" type="submit">Salvar perfil</button>
+      </form>
+      <label for="logo-arquivo" style="margin-top:18px">Logomarca / foto do perfil</label>
+      ${EU.logo_url ? `<img class="logo-preview" src="${esc(EU.logo_url)}" alt="Logomarca atual">` : ""}
+      <input id="logo-arquivo" type="file" accept="image/png,image/jpeg,image/webp">
+      <button class="btn secundario" id="btn-logo" type="button">Enviar logomarca</button>
+    </div>
+
+    <button class="btn perigo" id="sair">Sair da conta</button>
+  </div>`;
+
+  const virar = document.getElementById("virar-loja");
+  if (virar) virar.onclick = async () => {
+    try {
+      const r = await api("/perfil/virar-loja", { method: "POST" });
+      EU = r.perfil; aviso("Loja ativada! Agora poste seu primeiro vídeo 🎉"); rotear();
+    } catch (e) { aviso(e.message); }
+  };
+
+  document.getElementById("form-perfil").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      const r = await api("/perfil", { method: "PUT", body: {
+        display_name: document.getElementById("perfil-nome").value,
+        bio: document.getElementById("perfil-bio").value,
+        whatsapp: document.getElementById("perfil-whats").value } });
+      EU = r.perfil; aviso("Perfil salvo!"); rotear();
+    } catch (e) {
+      const erro = document.getElementById("erro-perfil");
+      erro.textContent = e.message; erro.style.display = "block";
+    }
+  };
+
+  document.getElementById("btn-logo").onclick = async () => {
+    const arquivo = document.getElementById("logo-arquivo").files[0];
+    if (!arquivo) { aviso("Escolha a imagem da logomarca primeiro."); return; }
+    try {
+      const img = await reduzirImagem(arquivo, 512);
+      const enviada = await enviarAoCloudinary(img, "logo");
+      const r = await api("/perfil/logo", { method: "POST", body: {
+        logo_url: enviada.secure_url, logo_public_id: enviada.public_id } });
+      EU = r.perfil; aviso("Logomarca atualizada!"); rotear();
+    } catch (e) { aviso(e.message); }
+  };
+
+  document.getElementById("sair").onclick = async () => {
+    await api("/auth/logout", { method: "POST" }).catch(() => {});
+    EU = null; location.hash = "#/";
+  };
+
+  if (ehLoja) {
+    document.getElementById("form-video").onsubmit = enviarVideo;
+    carregarMeusVideos();
+    if (params.get("enviar")) document.getElementById("enviar")
+      .scrollIntoView({ behavior: "smooth" });
+  }
+}
+
+// Envia o arquivo direto ao Cloudinary com assinatura do servidor.
+async function enviarAoCloudinary(arquivo, tipo, aoProgredir) {
+  const ass = await api("/upload/assinatura", { method: "POST", body: { tipo } });
+  const form = new FormData();
+  form.append("file", arquivo);
+  form.append("api_key", ass.api_key);
+  form.append("timestamp", String(ass.timestamp));
+  form.append("folder", ass.folder);
+  form.append("public_id", ass.public_id);
+  form.append("signature", ass.signature);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST",
+      `https://api.cloudinary.com/v1_1/${ass.cloud_name}/${ass.resource_type}/upload`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && aoProgredir)
+        aoProgredir(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      try {
+        const r = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300 && r.secure_url) resolve(r);
+        else reject(new Error(r.error?.message || "Falha no envio do arquivo."));
+      } catch { reject(new Error("Falha no envio do arquivo.")); }
+    };
+    xhr.onerror = () => reject(new Error("Sem conexão para enviar. Tente de novo."));
+    xhr.send(form);
+  });
+}
+
+function duracaoDoVideo(arquivo) {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.src = URL.createObjectURL(arquivo);
+    video.onloadedmetadata = () => { URL.revokeObjectURL(video.src); resolve(video.duration || 0); };
+    video.onerror = () => resolve(0);
+    setTimeout(() => resolve(0), 6000);
+  });
+}
+
+async function reduzirImagem(arquivo, maxLado) {
+  try {
+    const bmp = await createImageBitmap(arquivo);
+    const escala = Math.min(1, maxLado / Math.max(bmp.width, bmp.height));
+    if (escala === 1 && arquivo.size < 1024 * 1024) return arquivo;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * escala);
+    canvas.height = Math.round(bmp.height * escala);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    return await new Promise((res) => canvas.toBlob(
+      (b) => res(b || arquivo), "image/jpeg", 0.88));
+  } catch { return arquivo; }
+}
+
+async function enviarVideo(ev) {
+  ev.preventDefault();
+  const arquivo = document.getElementById("video-arquivo").files[0];
+  const erro = document.getElementById("erro-video");
+  const ok = document.getElementById("ok-video");
+  const botao = document.getElementById("btn-enviar");
+  erro.style.display = "none"; ok.style.display = "none";
+  const falhar = (msg) => { erro.textContent = msg; erro.style.display = "block"; };
+  if (!arquivo) return falhar("Escolha o arquivo de vídeo.");
+  if (arquivo.size > 100 * 1024 * 1024)
+    return falhar("Vídeo muito grande (máx. 100 MB). Grave até uns 60 segundos.");
+  botao.disabled = true; botao.textContent = "Conferindo o vídeo…";
+  const duracao = await duracaoDoVideo(arquivo);
+  if (duracao > 120) {
+    botao.disabled = false; botao.textContent = "Publicar vídeo";
+    return falhar("Vídeo muito longo (máx. 2 minutos). O ideal é até 60 segundos.");
+  }
+  try {
+    const enviado = await enviarAoCloudinary(arquivo, "video",
+      (pct) => { botao.textContent = `Enviando vídeo… ${pct}%`; });
+    botao.textContent = "Publicando…";
+    await api("/videos", { method: "POST", body: {
+      title: document.getElementById("video-titulo").value,
+      price: document.getElementById("video-preco").value,
+      description: document.getElementById("video-desc").value,
+      video_url: enviado.secure_url,
+      video_public_id: enviado.public_id } });
+    ok.textContent = "Vídeo publicado! 🎉 Ele já aparece no feed.";
+    ok.style.display = "block";
+    ev.target.reset();
+    carregarMeusVideos();
+  } catch (e) {
+    falhar(e.message);
+  }
+  botao.disabled = false; botao.textContent = "Publicar vídeo";
+}
+
+async function carregarMeusVideos() {
+  const caixa = document.getElementById("meus-videos");
+  if (!caixa) return;
+  try {
+    const { videos } = await api("/meus-videos");
+    caixa.innerHTML = videos.length ? videos.map((v) => `
+      <div class="meu-video">
+        ${v.cover_url ? `<img src="${esc(v.cover_url)}" alt="">` : `<div class="sem-capa"></div>`}
+        <div class="info">
+          <b>${esc(v.title)}</b>
+          <div class="suave">${v.price_cents != null ? preco(v.price_cents) + " · " : ""}
+            ♥ ${v.curtidas} · ${v.status === "oculto" ? "oculto" : "no ar"}</div>
+          <div class="acoes-linha">
+            <button class="chip" data-alternar="${v.id}" data-status="${v.status}">
+              ${v.status === "oculto" ? "Mostrar" : "Ocultar"}</button>
+            <button class="chip perigo" data-excluir="${v.id}">Excluir</button>
+          </div>
+        </div>
+      </div>`).join("")
+      : `<p class="suave">Nenhum vídeo ainda. Envie o primeiro acima! 👆</p>`;
+    caixa.querySelectorAll("[data-alternar]").forEach((b) => b.onclick = async () => {
+      await api(`/videos/${b.dataset.alternar}`, { method: "PATCH",
+        body: { status: b.dataset.status === "oculto" ? "ativo" : "oculto" } });
+      carregarMeusVideos();
+    });
+    caixa.querySelectorAll("[data-excluir]").forEach((b) => b.onclick = async () => {
+      if (!confirm("Excluir este vídeo de vez?")) return;
+      await api(`/videos/${b.dataset.excluir}`, { method: "DELETE" });
+      aviso("Vídeo excluído."); carregarMeusVideos();
+    });
+  } catch (e) { caixa.innerHTML = `<p class="suave">${esc(e.message)}</p>`; }
+}
+
+// ---------- ADM ----------
+async function telaAdm() {
+  if (!EU || EU.role !== "adm") { location.hash = "#/conta"; return; }
+  app.className = "";
+  app.innerHTML = `<div class="pagina"><h1>Painel ADM</h1><p class="suave">Carregando…</p></div>`;
+  try {
+    const [{ usuarios }, { videos }] = await Promise.all([
+      api("/adm/usuarios"), api("/adm/videos")]);
+    app.innerHTML = `<div class="pagina"><h1>Painel ADM</h1>
+      <div class="cartao"><h2>Usuários e lojas (${usuarios.length})</h2>
+        <table><tr><th>Perfil</th><th>Papel</th><th>Seguidores</th><th>Vídeos</th></tr>
+        ${usuarios.map((u) => `<tr>
+          <td><a href="#/loja/${esc(u.username)}"><b>${esc(u.display_name)}</b></a>
+            <div class="suave">@${esc(u.username)}<br>${esc(u.email)}</div></td>
+          <td><select class="papel" data-papel="${u.id}">
+            ${["usuario", "loja", "adm"].map((p) =>
+              `<option value="${p}" ${u.role === p ? "selected" : ""}>${p}</option>`).join("")}
+          </select></td>
+          <td>${u.seguidores}</td><td>${u.videos}</td></tr>`).join("")}
+        </table></div>
+      <div class="cartao"><h2>Vídeos recentes (${videos.length})</h2>
+        ${videos.map((v) => `<div class="meu-video">
+          ${v.cover_url ? `<img src="${esc(v.cover_url)}" alt="">` : `<div class="sem-capa"></div>`}
+          <div class="info"><b>${esc(v.title)}</b>
+            <div class="suave">@${esc(v.loja.username)} · ♥ ${v.curtidas} ·
+              ${v.status === "oculto" ? "oculto" : "no ar"}</div>
+            <div class="acoes-linha">
+              <button class="chip" data-alternar="${v.id}" data-status="${v.status}">
+                ${v.status === "oculto" ? "Mostrar" : "Ocultar"}</button>
+              <button class="chip perigo" data-excluir="${v.id}">Excluir</button>
+            </div></div></div>`).join("") || `<p class="suave">Nenhum vídeo.</p>`}
+      </div></div>`;
+    app.querySelectorAll("[data-papel]").forEach((s) => s.onchange = async () => {
+      await api(`/adm/usuarios/${s.dataset.papel}/papel`,
+        { method: "PUT", body: { role: s.value } });
+      aviso("Papel atualizado.");
+    });
+    app.querySelectorAll("[data-alternar]").forEach((b) => b.onclick = async () => {
+      await api(`/videos/${b.dataset.alternar}`, { method: "PATCH",
+        body: { status: b.dataset.status === "oculto" ? "ativo" : "oculto" } });
+      telaAdm();
+    });
+    app.querySelectorAll("[data-excluir]").forEach((b) => b.onclick = async () => {
+      if (!confirm("Excluir este vídeo de vez?")) return;
+      await api(`/videos/${b.dataset.excluir}`, { method: "DELETE" });
+      telaAdm();
+    });
+  } catch (e) {
+    app.innerHTML = `<div class="vazio"><h2>Ops</h2><p>${esc(e.message)}</p></div>`;
+  }
+}
+
+// ---------- Roteador ----------
+function marcarMenu(rota) {
+  document.querySelectorAll("#menu-inferior a, #topo .abas a").forEach((a) =>
+    a.classList.toggle("ativa", a.dataset.rota === rota));
+}
+
+async function rotear() {
+  if (observador) observador.disconnect();
+  const bruto = location.hash.replace(/^#/, "") || "/";
+  const [caminho, query] = bruto.split("?");
+  const params = new URLSearchParams(query || "");
+  window.scrollTo(0, 0);
+  if (caminho === "/" || caminho === "") { marcarMenu("feed"); return telaFeed(false); }
+  if (caminho === "/seguindo") { marcarMenu("seguindo"); return telaFeed(true); }
+  if (caminho === "/buscar") { marcarMenu("buscar"); return telaBuscar(); }
+  if (caminho.startsWith("/loja/")) { marcarMenu(""); return telaLoja(caminho.slice(6)); }
+  if (caminho === "/entrar") { marcarMenu("conta"); return telaEntrar(); }
+  if (caminho === "/cadastro") { marcarMenu("conta"); return telaCadastro(); }
+  if (caminho === "/conta") { marcarMenu("conta"); return telaConta(params); }
+  if (caminho === "/adm") { marcarMenu("conta"); return telaAdm(); }
+  location.hash = "#/";
+}
+
+window.addEventListener("hashchange", rotear);
+
+(async () => {
+  try { EU = (await api("/me")).perfil; } catch { EU = null; }
+  rotear();
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+})();

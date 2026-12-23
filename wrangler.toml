@@ -1,0 +1,15 @@
+# VitrinePlay (nome provisório) — Cloudflare Pages
+name = "vitrineplay"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+# Vídeos e logomarcas ficam no Cloudinary (grátis, sem cartão):
+# upload assinado direto do navegador, sem binding de storage.
+
+# Variáveis secretas NÃO vão aqui nem no código. Configure no Pages
+# (Settings > Variables and secrets), em Production e Preview:
+#   DATABASE_URL          = connection string do Neon (projeto vitrineplay)
+#   JWT_SECRET            = texto longo e aleatório (segredo da sessão)
+#   CLOUDINARY_CLOUD_NAME = nome da nuvem no painel do Cloudinary
+#   CLOUDINARY_API_KEY    = chave pública da API do Cloudinary
+#   CLOUDINARY_API_SECRET = segredo da API do Cloudinary (só aqui, nunca no código)

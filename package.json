@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
+  "description": "VitrinePlay (nome provisório): vídeos de produtos, perfis de loja, seguir/seguidores. Cloudflare Pages + Neon + Cloudinary.",
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "name": "vitrineplay",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler pages dev public",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

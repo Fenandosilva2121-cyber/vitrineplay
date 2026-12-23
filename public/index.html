@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VitrinePlay — vídeos de produtos das lojas</title>
+<meta name="description" content="Veja vídeos de produtos, siga suas lojas favoritas e chame no WhatsApp.">
+<meta name="theme-color" content="#0b0b12">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header id="topo">
+  <a class="marca" href="#/">▶ VitrinePlay</a>
+  <nav class="abas">
+    <a href="#/seguindo" data-rota="seguindo">Seguindo</a>
+    <a href="#/" data-rota="feed" class="ativa">Para você</a>
+  </nav>
+  <a class="topo-busca" href="#/buscar" aria-label="Buscar lojas">🔍</a>
+</header>
+
+<main id="app" aria-live="polite"></main>
+
+<nav id="menu-inferior">
+  <a href="#/" data-rota="feed"><span>🏠</span>Início</a>
+  <a href="#/buscar" data-rota="buscar"><span>🔍</span>Buscar</a>
+  <a href="#/conta?enviar=1" data-rota="enviar" class="botao-mais"><span>＋</span>Vídeo</a>
+  <a href="#/seguindo" data-rota="seguindo"><span>👥</span>Seguindo</a>
+  <a href="#/conta" data-rota="conta"><span>👤</span>Conta</a>
+</nav>
+
+<div id="aviso" role="status"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>
