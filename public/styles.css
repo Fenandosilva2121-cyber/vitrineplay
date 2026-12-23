@@ -167,3 +167,21 @@ input:focus,textarea:focus,select:focus{outline:2px solid #ff5e3a;border-color:t
 .grade{gap:5px}
 .grade .mini{border-radius:10px}
 .perfil-topo .avatar{border:3px solid #ff5e3a;box-shadow:0 0 24px #ff5e3a55}
+
+/* ===== Estilo máximo ===== */
+body{background:radial-gradient(1200px 600px at 80% -10%,#a855f733,#0000),radial-gradient(900px 500px at 0% 110%,#ff5e3a2b,#0000),#0b0b12}
+#topo{background:linear-gradient(#000d,#0000)}
+.marca{font-size:23px;font-style:italic}
+.video-info{background:linear-gradient(135deg,#00000059,#00000026);backdrop-filter:blur(8px);border:1px solid #ffffff26;border-radius:20px;padding:14px;left:10px;right:78px}
+.video-titulo{letter-spacing:.2px}
+.btn-afiliado{letter-spacing:.3px;text-transform:uppercase;font-size:15px}
+.acao{transition:transform .15s}
+.acao:active{transform:scale(1.25)}
+.btn-seguir{text-transform:uppercase;font-size:13px;letter-spacing:.5px}
+.pagina h1{background:linear-gradient(90deg,#ffb03a,#ff2e63,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cartao{background:linear-gradient(160deg,#1d1d2e,#14141f);border-color:#33334d}
+.tipo-escolha button.ativo{background:linear-gradient(160deg,#3a1530,#241433);border-color:#ff5e3a}
+#menu-inferior{border-top:1px solid #ff5e3a44}
+.grade .mini{box-shadow:0 6px 18px #0008}
+.numeros b{font-size:22px;color:#ffb03a}
+.chip{background:linear-gradient(90deg,#26263d,#1d1d2e);border:1px solid #ffffff1f}
