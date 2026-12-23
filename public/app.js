@@ -5,6 +5,7 @@
 const app = document.getElementById("app");
 let EU = null; // perfil logado ou null
 let observador = null;
+let somLigado = localStorage.getItem("vp-som") === "1";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -71,7 +72,7 @@ function cardVideo(v) {
          href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬 Chamar no WhatsApp</a>` : "";
   return `<section class="video-card" data-video="${v.id}">
     <video src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""}
-      loop muted playsinline preload="metadata"></video>
+      loop ${somLigado ? "" : "muted"} playsinline preload="metadata"></video>
     <div class="video-info">
       <div class="video-loja">
         <a href="#/loja/${esc(loja.username)}">${avatarHtml(loja)}</a>
@@ -101,7 +102,12 @@ function ligarFeed() {
     for (const e of entradas) {
       const video = e.target.querySelector("video");
       if (!video) continue;
-      if (e.isIntersecting && e.intersectionRatio > 0.6) video.play().catch(() => {});
+      if (e.isIntersecting && e.intersectionRatio > 0.6) {
+        video.muted = !somLigado;
+        video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+        const b = e.target.querySelector("[data-som]");
+        if (b) b.textContent = video.muted ? "🔇" : "🔊";
+      }
       else video.pause();
     }
   }, { threshold: [0.6] });
@@ -110,8 +116,11 @@ function ligarFeed() {
     const video = card.querySelector("video");
     video.addEventListener("click", () => video.paused ? video.play() : video.pause());
     card.querySelector("[data-som]").addEventListener("click", (ev) => {
-      video.muted = !video.muted;
-      ev.currentTarget.textContent = video.muted ? "🔇" : "🔊";
+      somLigado = video.muted;
+      localStorage.setItem("vp-som", somLigado ? "1" : "0");
+      document.querySelectorAll(".video-card video").forEach((v) => v.muted = !somLigado);
+      document.querySelectorAll("[data-som]").forEach((b) => b.textContent = somLigado ? "🔊" : "🔇");
+      if (somLigado) video.play().catch(() => {});
     });
     card.querySelector("[data-curtir]").addEventListener("click", async (ev) => {
       if (!EU) { location.hash = "#/entrar"; return; }
@@ -636,6 +645,11 @@ async function rotear() {
 }
 
 window.addEventListener("hashchange", rotear);
+document.addEventListener("pointerdown", () => {
+  if (!somLigado) return;
+  document.querySelectorAll(".video-card video").forEach((v) => { if (!v.paused) v.muted = false; });
+  document.querySelectorAll("[data-som]").forEach((b) => b.textContent = "🔊");
+}, { once: false });
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__instalarPWA = e; });
 
 (async () => {
