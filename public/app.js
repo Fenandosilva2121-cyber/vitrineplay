@@ -144,7 +144,7 @@ async function telaFeed(seguindo) {
   app.className = "feed";
   app.innerHTML = `<div class="vazio"><h2>Carregando vídeos…</h2></div>`;
   try {
-    const { videos } = await api(seguindo ? "/seguindo" : "/feed");
+    const { videos, tem_mais } = await api(seguindo ? "/seguindo" : "/feed");
     if (!videos.length) {
       app.innerHTML = `<div class="vazio"><h2>${seguindo ? "Nada por aqui ainda" : "Nenhum vídeo ainda"}</h2>
         <p>${seguindo
@@ -154,7 +154,13 @@ async function telaFeed(seguindo) {
           ${seguindo ? "Buscar lojas" : "Enviar vídeo"}</a></div>`;
       return;
     }
-    app.innerHTML = `<div class="feed-lista">${videos.map(cardVideo).join("")}</div>`;
+    const trava = tem_mais ? `<section class="video-card"><div class="vazio" style="height:100%">
+      <h2>Quer ver mais vídeos? 👀</h2>
+      <p>Você viu 10 vídeos sem login. Faça login ou crie sua conta grátis para ver todos os vídeos e ofertas.</p>
+      <a class="btn" style="margin-top:18px" href="#/entrar">Entrar</a>
+      <a class="btn secundario" style="margin-top:10px" href="#/entrar?criar=1">Criar conta grátis</a>
+      </div></section>` : "";
+    app.innerHTML = `<div class="feed-lista">${videos.map(cardVideo).join("")}${trava}</div>`;
     ligarFeed();
   } catch (e) {
     if (!EU && seguindo) { location.hash = "#/entrar"; return; }

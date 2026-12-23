@@ -179,13 +179,19 @@ export async function onRequest(context) {
     // ---------- Feed / Seguindo / Busca ----------
     if ((caminho === "/feed" || caminho === "/seguindo") && metodo === "GET") {
       if (caminho === "/seguindo" && !meuId) return erro("Faça login para ver quem você segue.", 401);
-      const limite = Math.min(Number(url.searchParams.get("limite")) || 20, 50);
+      let limite = Math.min(Number(url.searchParams.get("limite")) || 50, 50);
+      if (caminho === "/feed" && !meuId) limite = Math.min(limite, 10);
       const rows = caminho === "/feed"
         ? await sql.query(`${SELECT_VIDEO} where v.status = 'ativo' order by v.created_at desc limit $1`, [limite])
         : await sql.query(`${SELECT_VIDEO} where v.status = 'ativo'
              and v.owner_id in (select following_id from follows where follower_id = $1)
              order by v.created_at desc limit $2`, [meuId, limite]);
-      return json({ videos: await enriquecer(sql, rows, meuId) });
+      let tem_mais = false;
+      if (caminho === "/feed" && !meuId) {
+        const total = await sql`select count(*)::int as n from videos where status = 'ativo'`;
+        tem_mais = total[0].n > rows.length;
+      }
+      return json({ videos: await enriquecer(sql, rows, meuId), tem_mais, logado: !!meuId });
     }
 
     if (caminho === "/lojas" && metodo === "GET") {
