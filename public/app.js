@@ -341,26 +341,6 @@ async function telaConta(params) {
       <p class="suave">Ative sua loja para postar vídeos dos seus produtos, com logomarca e botão de seguir.</p>
       <button class="btn" id="virar-loja">Ativar minha loja grátis</button></div>` : ""}
 
-    ${ehLoja ? `<div class="cartao" id="enviar">
-      <h2>📹 Enviar vídeo de produto</h2>
-      <form id="form-video">
-        <label for="video-arquivo">Vídeo (até 2 minutos; o ideal é até 60 segundos)</label>
-        <label class="btn secundario" for="video-arquivo" id="btn-escolher-video">📁 Escolher vídeo do celular</label>
-        <div class="suave" id="nome-arquivo"></div>
-        <input id="video-arquivo" type="file" accept="video/*" required>
-        <label for="video-titulo">Título do produto</label>
-        <input id="video-titulo" required maxlength="120" placeholder="Ex.: Tênis de corrida nº 38 ao 43">
-        <label for="video-preco">Preço (opcional)</label>
-        <input id="video-preco" inputmode="decimal" placeholder="Ex.: 149,90">
-        <label for="video-desc">Descrição (opcional)</label>
-        <textarea id="video-desc" maxlength="500" placeholder="Detalhes, tamanhos, entrega…"></textarea>
-        <div class="erro" id="erro-video"></div>
-        <div class="sucesso" id="ok-video"></div>
-        <button class="btn" type="submit" id="btn-enviar">Publicar vídeo</button>
-      </form></div>
-    <div class="cartao"><h2>Meus vídeos</h2><div id="meus-videos">
-      <p class="suave">Carregando…</p></div></div>` : ""}
-
     <div class="cartao"><h2>Editar perfil</h2>
       <form id="form-perfil">
         <label for="perfil-nome">${ehLoja ? "Nome da loja" : "Seu nome"}</label>
@@ -377,6 +357,16 @@ async function telaConta(params) {
       <input id="logo-arquivo" type="file" accept="image/*">
       <button class="btn secundario" id="btn-logo" type="button">Enviar logomarca</button>
     </div>
+
+    <div class="cartao"><h2>Trocar senha</h2>
+      <form id="form-senha">
+        <label for="senha-atual">Senha atual</label>
+        <input id="senha-atual" type="password" required autocomplete="current-password">
+        <label for="senha-nova">Nova senha</label>
+        <input id="senha-nova" type="password" required minlength="6" autocomplete="new-password">
+        <div class="erro" id="erro-senha"></div>
+        <button class="btn secundario" type="submit">Trocar senha</button>
+      </form></div>
 
     <div class="cartao"><h2>📱 App no celular</h2>
       <p class="suave">Instale o VitrinePlay na tela inicial para abrir como aplicativo, sem passar pelo navegador.</p>
@@ -418,6 +408,18 @@ async function telaConta(params) {
     } catch (e) { aviso(e.message); }
   };
 
+  document.getElementById("form-senha").onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      await api("/auth/senha", { method: "POST", body: {
+        atual: document.getElementById("senha-atual").value,
+        nova: document.getElementById("senha-nova").value } });
+      aviso("Senha trocada! ✅"); ev.target.reset();
+    } catch (e) {
+      const erro = document.getElementById("erro-senha");
+      erro.textContent = e.message; erro.style.display = "block";
+    }
+  };
   document.getElementById("btn-instalar").onclick = async () => {
     if (window.__instalarPWA) { window.__instalarPWA.prompt(); await window.__instalarPWA.userChoice; window.__instalarPWA = null; }
     else aviso("No menu do navegador (⋮), toque em \u201cInstalar aplicativo\u201d ou \u201cAdicionar à tela inicial\u201d.");
@@ -427,21 +429,52 @@ async function telaConta(params) {
     EU = null; location.hash = "#/";
   };
 
-  if (!ehLoja && params.get("enviar")) {
-    aviso("Ative sua loja para postar vídeos.");
-    const v = document.getElementById("virar-loja");
-    if (v) v.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
-  if (ehLoja) {
-    document.getElementById("form-video").onsubmit = enviarVideo;
-    document.getElementById("video-arquivo").onchange = (ev) => {
-      const f = ev.target.files[0];
-      document.getElementById("nome-arquivo").textContent = f ? "Selecionado: " + f.name : "";
+}
+
+
+// ---------- Enviar vídeo (botão central) ----------
+async function telaEnviar() {
+  if (!EU) { location.hash = "#/entrar"; return; }
+  app.className = "";
+  const ehLoja = ["loja", "adm"].includes(EU.role);
+  if (!ehLoja) {
+    app.innerHTML = `<div class="pagina"><div class="cartao"><h2>Quer vender aqui?</h2>
+      <p class="suave">Ative sua loja para postar vídeos dos seus produtos, com logomarca e botão de seguir.</p>
+      <button class="btn" id="virar-loja">Ativar minha loja grátis</button></div></div>`;
+    document.getElementById("virar-loja").onclick = async () => {
+      try { const r = await api("/perfil/virar-loja", { method: "POST" });
+        EU = r.perfil; aviso("Loja ativada! Agora poste seu primeiro vídeo 🎉"); rotear();
+      } catch (e) { aviso(e.message); }
     };
-    carregarMeusVideos();
-    if (params.get("enviar")) document.getElementById("enviar")
-      .scrollIntoView({ behavior: "smooth" });
+    return;
   }
+  app.innerHTML = `<div class="pagina">
+    <div class="cartao" id="enviar">
+      <h2>📹 Enviar vídeo de produto</h2>
+      <form id="form-video">
+        <label for="video-arquivo">Vídeo (até 2 minutos; o ideal é até 60 segundos)</label>
+        <label class="btn secundario" for="video-arquivo" id="btn-escolher-video">📁 Escolher vídeo do celular</label>
+        <div class="suave" id="nome-arquivo"></div>
+        <input id="video-arquivo" type="file" accept="video/*" required>
+        <label for="video-titulo">Título do produto</label>
+        <input id="video-titulo" required maxlength="120" placeholder="Ex.: Tênis de corrida nº 38 ao 43">
+        <label for="video-preco">Preço (opcional)</label>
+        <input id="video-preco" inputmode="decimal" placeholder="Ex.: 149,90">
+        <label for="video-desc">Descrição (opcional)</label>
+        <textarea id="video-desc" maxlength="500" placeholder="Detalhes, tamanhos, entrega…"></textarea>
+        <div class="erro" id="erro-video"></div>
+        <div class="sucesso" id="ok-video"></div>
+        <button class="btn" type="submit" id="btn-enviar">Publicar vídeo</button>
+      </form></div>
+    <div class="cartao"><h2>Meus vídeos</h2><div id="meus-videos">
+      <p class="suave">Carregando…</p></div></div>
+  </div>`;
+  document.getElementById("form-video").onsubmit = enviarVideo;
+  document.getElementById("video-arquivo").onchange = (ev) => {
+    const f = ev.target.files[0];
+    document.getElementById("nome-arquivo").textContent = f ? "Selecionado: " + f.name : "";
+  };
+  carregarMeusVideos();
 }
 
 // Envia o arquivo direto ao Cloudinary com assinatura do servidor.
@@ -640,6 +673,7 @@ async function rotear() {
   if (caminho === "/entrar") { marcarMenu("conta"); return telaEntrar(); }
   if (caminho === "/cadastro") { marcarMenu("conta"); return telaCadastro(); }
   if (caminho === "/conta") { marcarMenu("conta"); return telaConta(params); }
+  if (caminho === "/enviar") { marcarMenu("enviar"); return telaEnviar(); }
   if (caminho === "/adm") { marcarMenu("conta"); return telaAdm(); }
   location.hash = "#/";
 }

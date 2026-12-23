@@ -145,6 +145,18 @@ export async function onRequest(context) {
         { "set-cookie": cookieSessao(token) });
     }
 
+    if (caminho === "/auth/senha" && metodo === "POST") {
+      if (!meuId) return erro("Faça login.", 401);
+      const b = await corpoJson(request);
+      const atual = String(b.atual || ""), nova = String(b.nova || "");
+      if (nova.length < 6) return erro("A nova senha precisa de pelo menos 6 caracteres.");
+      const rows = await sql`select password_hash from users where id = ${meuId}`;
+      if (!rows.length || !(await conferirSenha(atual, rows[0].password_hash)))
+        return erro("Senha atual incorreta.", 401);
+      await sql`update users set password_hash = ${await hashSenha(nova)} where id = ${meuId}`;
+      return json({ ok: true });
+    }
+
     if (caminho === "/auth/logout" && metodo === "POST")
       return json({ ok: true }, 200, { "set-cookie": COOKIE_SAIR });
 
