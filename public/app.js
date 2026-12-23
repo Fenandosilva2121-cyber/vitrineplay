@@ -369,6 +369,9 @@ async function telaConta(params) {
       <button class="btn secundario" id="btn-logo" type="button">Enviar logomarca</button>
     </div>
 
+    <div class="cartao"><h2>📱 App no celular</h2>
+      <p class="suave">Instale o VitrinePlay na tela inicial para abrir como aplicativo, sem passar pelo navegador.</p>
+      <button class="btn" id="btn-instalar" type="button">Instalar o app</button></div>
     <button class="btn perigo" id="sair">Sair da conta</button>
   </div>`;
 
@@ -406,6 +409,10 @@ async function telaConta(params) {
     } catch (e) { aviso(e.message); }
   };
 
+  document.getElementById("btn-instalar").onclick = async () => {
+    if (window.__instalarPWA) { window.__instalarPWA.prompt(); await window.__instalarPWA.userChoice; window.__instalarPWA = null; }
+    else aviso("No menu do navegador (⋮), toque em \u201cInstalar aplicativo\u201d ou \u201cAdicionar à tela inicial\u201d.");
+  };
   document.getElementById("sair").onclick = async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     EU = null; location.hash = "#/";
@@ -629,6 +636,7 @@ async function rotear() {
 }
 
 window.addEventListener("hashchange", rotear);
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__instalarPWA = e; });
 
 (async () => {
   try { EU = (await api("/me")).perfil; } catch { EU = null; }
