@@ -140,3 +140,30 @@ select.papel{width:auto;padding:7px 9px}
 .btn-afiliado{background:linear-gradient(90deg,#ff5e3a,#ff2e63)}
 .interruptor{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:15px}
 .interruptor input{width:22px;height:22px;accent-color:#25d366}
+
+/* ===== Visual premium 2026-12-23 ===== */
+:root{--destaque:#ff5e3a;--destaque2:#a855f7}
+.marca{background:linear-gradient(90deg,#ffb03a,#ff5e3a,#ff2e63,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:21px;letter-spacing:.3px}
+.abas a{font-size:16px;text-shadow:0 1px 8px #000}
+.abas a.ativa{border-bottom:3px solid #ff5e3a}
+.video-card::after{content:"";position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(#0000,#000d);pointer-events:none}
+.video-info{z-index:3;bottom:92px}
+.video-loja img,.avatar{border:2px solid #ff5e3a;box-shadow:0 0 0 2px #0008,0 4px 14px #0009}
+.video-titulo{font-size:20px;text-shadow:0 2px 10px #000}
+.video-preco{font-size:20px;padding:6px 14px;background:linear-gradient(90deg,#22c55e,#16a34a);color:#fff;box-shadow:0 4px 16px #22c55e66}
+.btn-afiliado{font-size:17px;padding:13px 22px;color:#fff;box-shadow:0 6px 22px #ff2e6388;animation:pulso 1.6s ease-in-out infinite}
+@keyframes pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.btn-seguir{background:linear-gradient(90deg,#ff5e3a,#ff2e63);box-shadow:0 4px 14px #ff2e6366}
+.video-acoes{z-index:3;bottom:110px}
+.acao{background:#0007;backdrop-filter:blur(6px);border:1px solid #fff3;width:54px;height:54px}
+.acao.curtido{background:#ff2e63;color:#fff}
+#menu-inferior{background:#0b0b12e8;backdrop-filter:blur(14px)}
+#menu-inferior a.ativa{color:#ff8a5c}
+#menu-inferior .botao-mais span{background:linear-gradient(90deg,#ff5e3a,#a855f7);box-shadow:0 4px 16px #ff5e3a66}
+.cartao{border-radius:20px;box-shadow:0 10px 30px #0006}
+.btn{border-radius:16px;font-size:16px;box-shadow:0 6px 20px #ff2e634d}
+input,textarea,select{border-radius:14px}
+input:focus,textarea:focus,select:focus{outline:2px solid #ff5e3a;border-color:transparent}
+.grade{gap:5px}
+.grade .mini{border-radius:10px}
+.perfil-topo .avatar{border:3px solid #ff5e3a;box-shadow:0 0 24px #ff5e3a55}
