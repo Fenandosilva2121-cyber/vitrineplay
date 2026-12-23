@@ -336,7 +336,9 @@ async function telaConta(params) {
       <h2>📹 Enviar vídeo de produto</h2>
       <form id="form-video">
         <label for="video-arquivo">Vídeo (até 2 minutos; o ideal é até 60 segundos)</label>
-        <input id="video-arquivo" type="file" accept="video/mp4,video/webm,video/quicktime" required>
+        <label class="btn secundario" for="video-arquivo" id="btn-escolher-video">📁 Escolher vídeo do celular</label>
+        <div class="suave" id="nome-arquivo"></div>
+        <input id="video-arquivo" type="file" accept="video/*" required>
         <label for="video-titulo">Título do produto</label>
         <input id="video-titulo" required maxlength="120" placeholder="Ex.: Tênis de corrida nº 38 ao 43">
         <label for="video-preco">Preço (opcional)</label>
@@ -363,7 +365,7 @@ async function telaConta(params) {
       </form>
       <label for="logo-arquivo" style="margin-top:18px">Logomarca / foto do perfil</label>
       ${EU.logo_url ? `<img class="logo-preview" src="${esc(EU.logo_url)}" alt="Logomarca atual">` : ""}
-      <input id="logo-arquivo" type="file" accept="image/png,image/jpeg,image/webp">
+      <input id="logo-arquivo" type="file" accept="image/*">
       <button class="btn secundario" id="btn-logo" type="button">Enviar logomarca</button>
     </div>
 
@@ -409,8 +411,17 @@ async function telaConta(params) {
     EU = null; location.hash = "#/";
   };
 
+  if (!ehLoja && params.get("enviar")) {
+    aviso("Ative sua loja para postar vídeos.");
+    const v = document.getElementById("virar-loja");
+    if (v) v.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   if (ehLoja) {
     document.getElementById("form-video").onsubmit = enviarVideo;
+    document.getElementById("video-arquivo").onchange = (ev) => {
+      const f = ev.target.files[0];
+      document.getElementById("nome-arquivo").textContent = f ? "Selecionado: " + f.name : "";
+    };
     carregarMeusVideos();
     if (params.get("enviar")) document.getElementById("enviar")
       .scrollIntoView({ behavior: "smooth" });

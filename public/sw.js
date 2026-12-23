@@ -1,5 +1,5 @@
 // Service worker simples: cache da casca do app (não guarda API nem vídeos).
-const CACHE = "vitrineplay-v1";
+const CACHE = "vitrineplay-v2";
 const CASCA = ["/", "/index.html", "/styles.css", "/app.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
