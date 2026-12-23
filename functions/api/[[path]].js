@@ -4,7 +4,7 @@ import { neon } from "@neondatabase/serverless";
 import {
   json, erro, hashSenha, conferirSenha, criarToken, cookieSessao, COOKIE_SAIR,
   usuarioDaRequisicao, emailValido, usernameValido, normalizarUsername,
-  somenteDigitos, podeSeguir, precoParaCentavos,
+  normalizarWhatsapp, podeSeguir, precoParaCentavos,
   assinaturaCloudinary, capaCloudinary, midiaValida,
 } from "../_lib.js";
 
@@ -124,7 +124,7 @@ export async function onRequest(context) {
                             values (${email}, ${hash}, ${tipo}) returning id`;
       try {
         await sql`insert into profiles (user_id, username, display_name, whatsapp)
-                  values (${u.id}, ${username}, ${nome}, ${somenteDigitos(b.whatsapp).slice(0, 15)})`;
+                  values (${u.id}, ${username}, ${nome}, ${normalizarWhatsapp(b.whatsapp)})`;
       } catch (e) {
         await sql`delete from users where id = ${u.id}`;
         throw e;
@@ -230,7 +230,7 @@ export async function onRequest(context) {
       if (!nome) return erro("Informe o nome do perfil.");
       await sql`update profiles set display_name = ${nome},
                   bio = ${String(b.bio || "").slice(0, 300)},
-                  whatsapp = ${somenteDigitos(b.whatsapp).slice(0, 15)},
+                  whatsapp = ${normalizarWhatsapp(b.whatsapp)},
                   updated_at = now() where user_id = ${meuId}`;
       return json({ ok: true, perfil: await meuPerfil(sql, meuId) });
     }

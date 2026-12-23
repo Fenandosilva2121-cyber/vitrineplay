@@ -107,6 +107,10 @@ export const usernameValido = (u) => /^[a-z0-9_]{3,30}$/.test(String(u || ""));
 export const normalizarUsername = (u) =>
   String(u || "").trim().toLowerCase().replace(/^@/, "").replace(/[^a-z0-9_]/g, "");
 export const somenteDigitos = (s) => String(s || "").replace(/\D/g, "");
+export const normalizarWhatsapp = (s) => {
+  const d = somenteDigitos(s);
+  return (d.length === 10 || d.length === 11) ? "55" + d : d.slice(0, 15);
+};
 
 // Regra de seguir: ninguém segue a si mesmo; seguir de novo desfaz (toggle).
 export function podeSeguir(seguidorId, seguidoId) {

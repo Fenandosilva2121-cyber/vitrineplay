@@ -273,7 +273,7 @@ function telaCadastro() {
       <input id="nome" required maxlength="60" placeholder="Como você quer aparecer">
       <label for="username">Usuário (@)</label>
       <input id="username" required maxlength="30" placeholder="ex.: minhaloja"
-        pattern="[a-z0-9_]{3,30}" title="3 a 30 letras minúsculas, números ou _">
+        autocapitalize="none" title="3 a 30 letras, números ou _">
       <label for="whats">WhatsApp (opcional)</label>
       <input id="whats" type="tel" placeholder="DDD + número">
       <label for="email">E-mail</label>
