@@ -47,6 +47,7 @@ create table if not exists videos (
   status text not null default 'ativo' check (status in ('ativo', 'oculto')),
   created_at timestamptz not null default now()
 );
+alter table profiles add column if not exists affiliate_mode boolean not null default false;
 alter table videos add column if not exists affiliate_url text;
 alter table videos add column if not exists show_whatsapp boolean not null default true;
 create index if not exists videos_feed_idx on videos (status, created_at desc);

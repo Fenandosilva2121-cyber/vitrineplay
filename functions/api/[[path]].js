@@ -13,6 +13,7 @@ async function migrar(sql) {
   if (migrado) return;
   await sql`alter table videos add column if not exists affiliate_url text`;
   await sql`alter table videos add column if not exists show_whatsapp boolean not null default true`;
+  await sql`alter table profiles add column if not exists affiliate_mode boolean not null default false`;
   migrado = true;
 }
 
@@ -29,7 +30,7 @@ function perfilPublico(r) {
   return {
     id: r.id, role: r.role, username: r.username, display_name: r.display_name,
     logo_url: r.logo_url || null,
-    bio: r.bio || "", whatsapp: r.whatsapp || "",
+    bio: r.bio || "", whatsapp: r.whatsapp || "", affiliate_mode: Boolean(r.affiliate_mode),
     seguidores: Number(r.seguidores || 0), seguindo: Number(r.seguindo || 0),
     eu_sigo: Boolean(r.eu_sigo),
   };
@@ -50,7 +51,7 @@ function videoPublico(r) {
 const SELECT_VIDEO = `
   select v.id, v.title, v.description, v.price_cents, v.video_url, v.cover_url, v.affiliate_url, v.show_whatsapp,
          v.status, v.created_at,
-         u.id as loja_id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp,
+         u.id as loja_id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp, p.affiliate_mode,
          (select count(*) from likes l where l.video_id = v.id) as curtidas,
          (select count(*) from follows f where f.following_id = u.id) as seguidores,
          (select count(*) from follows f where f.follower_id = u.id) as seguindo
@@ -78,7 +79,7 @@ async function enriquecer(sql, rows, meuId) {
 
 async function meuPerfil(sql, userId) {
   const rows = await sql`
-    select u.id, u.email, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp,
+    select u.id, u.email, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp, p.affiliate_mode,
       (select count(*) from follows f where f.following_id = u.id) as seguidores,
       (select count(*) from follows f where f.follower_id = u.id) as seguindo
     from users u join profiles p on p.user_id = u.id where u.id = ${userId}`;
@@ -190,7 +191,7 @@ export async function onRequest(context) {
     if (caminho === "/lojas" && metodo === "GET") {
       const q = `%${String(url.searchParams.get("q") || "").trim().toLowerCase()}%`;
       const rows = await sql`
-        select u.id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp,
+        select u.id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp, p.affiliate_mode,
           (select count(*) from follows f where f.following_id = u.id) as seguidores,
           (select count(*) from follows f where f.follower_id = u.id) as seguindo,
           exists(select 1 from follows f where f.follower_id = ${meuId} and f.following_id = u.id) as eu_sigo
@@ -204,7 +205,7 @@ export async function onRequest(context) {
     const mLoja = caminho.match(/^\/lojas\/([a-z0-9_]{3,30})$/);
     if (mLoja && metodo === "GET") {
       const rows = await sql`
-        select u.id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp,
+        select u.id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp, p.affiliate_mode,
           (select count(*) from follows f where f.following_id = u.id) as seguidores,
           (select count(*) from follows f where f.follower_id = u.id) as seguindo,
           exists(select 1 from follows f where f.follower_id = ${meuId} and f.following_id = u.id) as eu_sigo
@@ -253,6 +254,7 @@ export async function onRequest(context) {
       await sql`update profiles set display_name = ${nome},
                   bio = ${String(b.bio || "").slice(0, 300)},
                   whatsapp = ${normalizarWhatsapp(b.whatsapp)},
+                  affiliate_mode = ${b.affiliate_mode === true},
                   updated_at = now() where user_id = ${meuId}`;
       return json({ ok: true, perfil: await meuPerfil(sql, meuId) });
     }

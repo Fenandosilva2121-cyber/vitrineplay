@@ -67,7 +67,7 @@ document.addEventListener("click", (ev) => {
 // ---------- Feed ----------
 function cardVideo(v) {
   const loja = v.loja;
-  const whats = (loja.whatsapp && v.show_whatsapp !== false)
+  const whats = (loja.whatsapp && !loja.affiliate_mode && v.show_whatsapp !== false)
     ? `<br><a class="btn-whats" target="_blank" rel="noopener"
          href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬 Chamar no WhatsApp</a>` : "";
   return `<section class="video-card" data-video="${v.id}">
@@ -211,7 +211,7 @@ async function telaLoja(username) {
         ${EU && EU.id === loja.id
           ? `<a class="btn pequeno secundario" href="#/conta">Editar minha conta</a>`
           : botaoSeguir(loja)}
-        ${loja.whatsapp ? `<div><a class="btn-whats" target="_blank" rel="noopener"
+        ${loja.whatsapp && !loja.affiliate_mode ? `<div><a class="btn-whats" target="_blank" rel="noopener"
           href="https://wa.me/${esc(loja.whatsapp)}">💬 WhatsApp da loja</a></div>` : ""}
       </div>
       <div class="grade">${videos.map((v) => `
@@ -350,6 +350,7 @@ async function telaConta(params) {
         <textarea id="perfil-bio" maxlength="300" placeholder="Conte sobre ${ehLoja ? "sua loja" : "você"}…">${esc(EU.bio)}</textarea>
         <label for="perfil-whats">WhatsApp</label>
         <input id="perfil-whats" type="tel" value="${esc(EU.whatsapp)}" placeholder="DDD + número">
+        <label class="interruptor"><input id="perfil-afiliado" type="checkbox" ${EU.affiliate_mode ? "checked" : ""}> Modo afiliado: esconder o WhatsApp e mostrar só o link de afiliado nos vídeos</label>
         <div class="erro" id="erro-perfil"></div>
         <button class="btn secundario" type="submit">Salvar perfil</button>
       </form>
@@ -389,7 +390,8 @@ async function telaConta(params) {
       const r = await api("/perfil", { method: "PUT", body: {
         display_name: document.getElementById("perfil-nome").value,
         bio: document.getElementById("perfil-bio").value,
-        whatsapp: document.getElementById("perfil-whats").value } });
+        whatsapp: document.getElementById("perfil-whats").value,
+        affiliate_mode: document.getElementById("perfil-afiliado").checked } });
       EU = r.perfil; aviso("Perfil salvo!"); rotear();
     } catch (e) {
       const erro = document.getElementById("erro-perfil");
