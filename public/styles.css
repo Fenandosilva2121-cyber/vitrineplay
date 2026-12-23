@@ -128,3 +128,11 @@ select.papel{width:auto;padding:7px 9px}
   .video-card{max-width:480px;margin:0 auto}
   #topo{max-width:1100px;margin:0 auto}
 }
+
+#pop-instalar{position:fixed;left:12px;right:12px;bottom:84px;z-index:60}
+.pop-caixa{display:flex;align-items:center;gap:12px;background:#1b1b28;border:1px solid #33334a;border-radius:16px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);color:#fff}
+.pop-caixa img{width:48px;height:48px;border-radius:12px}
+.pop-caixa b{display:block;font-size:15px}
+.pop-caixa span{font-size:13px;opacity:.75}
+.pop-caixa .btn{margin-left:auto;white-space:nowrap}
+.pop-nao{background:none;border:0;color:#aaa;font-size:16px;padding:6px}

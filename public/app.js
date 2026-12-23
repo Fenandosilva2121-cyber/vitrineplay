@@ -650,7 +650,26 @@ document.addEventListener("pointerdown", () => {
   document.querySelectorAll(".video-card video").forEach((v) => { if (!v.paused) v.muted = false; });
   document.querySelectorAll("[data-som]").forEach((b) => b.textContent = "🔊");
 }, { once: false });
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); window.__instalarPWA = e; });
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); window.__instalarPWA = e;
+  if (localStorage.getItem("vp-instalar-depois")) return;
+  if (window.matchMedia("(display-mode: standalone)").matches) return;
+  const pop = document.createElement("div");
+  pop.id = "pop-instalar";
+  pop.innerHTML = `<div class="pop-caixa">
+    <img src="/icons/icon-192.png" alt="">
+    <div><b>Instale o VitrinePlay</b><span>Abre como aplicativo, direto da tela inicial.</span></div>
+    <button class="btn" id="pop-sim">Instalar</button>
+    <button class="pop-nao" id="pop-nao" aria-label="Agora não">✕</button></div>`;
+  document.body.appendChild(pop);
+  document.getElementById("pop-sim").onclick = async () => {
+    pop.remove();
+    if (window.__instalarPWA) { window.__instalarPWA.prompt(); await window.__instalarPWA.userChoice; window.__instalarPWA = null; }
+  };
+  document.getElementById("pop-nao").onclick = () => {
+    localStorage.setItem("vp-instalar-depois", "1"); pop.remove();
+  };
+});
 
 (async () => {
   try { EU = (await api("/me")).perfil; } catch { EU = null; }
