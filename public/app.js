@@ -603,7 +603,7 @@ async function carregarMeusVideos() {
       carregarMeusVideos();
     });
     caixa.querySelectorAll("[data-excluir]").forEach((b) => b.onclick = async () => {
-      if (!confirm("Excluir este vídeo de vez?")) return;
+      if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "Confirmar exclusão?"; return; }
       await api(`/videos/${b.dataset.excluir}`, { method: "DELETE" });
       aviso("Vídeo excluído."); carregarMeusVideos();
     });
@@ -653,7 +653,7 @@ async function telaAdm() {
       telaAdm();
     });
     app.querySelectorAll("[data-excluir]").forEach((b) => b.onclick = async () => {
-      if (!confirm("Excluir este vídeo de vez?")) return;
+      if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "Confirmar exclusão?"; return; }
       await api(`/videos/${b.dataset.excluir}`, { method: "DELETE" });
       telaAdm();
     });
