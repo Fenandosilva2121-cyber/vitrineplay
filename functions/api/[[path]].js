@@ -8,6 +8,14 @@ import {
   assinaturaCloudinary, capaCloudinary, midiaValida,
 } from "../_lib.js";
 
+let migrado = false;
+async function migrar(sql) {
+  if (migrado) return;
+  await sql`alter table videos add column if not exists affiliate_url text`;
+  await sql`alter table videos add column if not exists show_whatsapp boolean not null default true`;
+  migrado = true;
+}
+
 function db(env) {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL não configurada");
   return neon(env.DATABASE_URL);
@@ -31,7 +39,8 @@ function videoPublico(r) {
   return {
     id: r.id, title: r.title, description: r.description || "",
     price_cents: r.price_cents, status: r.status, created_at: r.created_at,
-    video_url: r.video_url,
+    video_url: r.video_url, affiliate_url: r.affiliate_url || null,
+    show_whatsapp: r.show_whatsapp !== false,
     cover_url: r.cover_url || null,
     curtidas: Number(r.curtidas || 0), eu_curti: Boolean(r.eu_curti),
     loja: perfilPublico(r),
@@ -39,7 +48,7 @@ function videoPublico(r) {
 }
 
 const SELECT_VIDEO = `
-  select v.id, v.title, v.description, v.price_cents, v.video_url, v.cover_url,
+  select v.id, v.title, v.description, v.price_cents, v.video_url, v.cover_url, v.affiliate_url, v.show_whatsapp,
          v.status, v.created_at,
          u.id as loja_id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp,
          (select count(*) from likes l where l.video_id = v.id) as curtidas,
@@ -100,6 +109,7 @@ export async function onRequest(context) {
 
   try {
     const sql = db(env);
+    await migrar(sql);
     const sessao = await usuarioDaRequisicao(request, env);
     const meuId = sessao?.sub || null;
 
@@ -306,11 +316,15 @@ export async function onRequest(context) {
         return erro("Vídeo inválido. Envie de novo.");
       const preco = precoParaCentavos(b.price);
       if (preco === undefined) return erro("Preço inválido.");
+      let afiliado = String(b.affiliate_url || "").trim().slice(0, 500);
+      if (afiliado && !/^https?:\/\//i.test(afiliado)) afiliado = "https://" + afiliado;
+      if (afiliado) { try { new URL(afiliado); } catch { return erro("Link de afiliado inválido."); } }
+      const mostrarWhats = b.show_whatsapp !== false;
       const [v] = await sql`insert into videos
-          (owner_id, title, description, price_cents, video_url, video_public_id, cover_url)
+          (owner_id, title, description, price_cents, video_url, video_public_id, cover_url, affiliate_url, show_whatsapp)
         values (${meuId}, ${titulo}, ${String(b.description || "").slice(0, 500)},
                 ${preco}, ${b.video_url}, ${b.video_public_id},
-                ${capaCloudinary(b.video_url)}) returning id`;
+                ${capaCloudinary(b.video_url)}, ${afiliado || null}, ${mostrarWhats}) returning id`;
       return json({ ok: true, id: v.id }, 201);
     }
 

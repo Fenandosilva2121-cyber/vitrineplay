@@ -136,3 +136,7 @@ select.papel{width:auto;padding:7px 9px}
 .pop-caixa span{font-size:13px;opacity:.75}
 .pop-caixa .btn{margin-left:auto;white-space:nowrap}
 .pop-nao{background:none;border:0;color:#aaa;font-size:16px;padding:6px}
+
+.btn-afiliado{background:linear-gradient(90deg,#ff5e3a,#ff2e63)}
+.interruptor{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:15px}
+.interruptor input{width:22px;height:22px;accent-color:#25d366}

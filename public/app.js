@@ -67,7 +67,7 @@ document.addEventListener("click", (ev) => {
 // ---------- Feed ----------
 function cardVideo(v) {
   const loja = v.loja;
-  const whats = loja.whatsapp
+  const whats = (loja.whatsapp && v.show_whatsapp !== false)
     ? `<br><a class="btn-whats" target="_blank" rel="noopener"
          href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬 Chamar no WhatsApp</a>` : "";
   return `<section class="video-card" data-video="${v.id}">
@@ -85,6 +85,7 @@ function cardVideo(v) {
       <div class="video-titulo">${esc(v.title)}</div>
       ${v.description ? `<div class="video-desc">${esc(v.description)}</div>` : ""}
       ${v.price_cents != null ? `<span class="video-preco">${preco(v.price_cents)}</span>` : ""}
+      ${v.affiliate_url ? `<br><a class="btn-whats btn-afiliado" target="_blank" rel="noopener sponsored" href="${esc(v.affiliate_url)}">🛒 Comprar pelo link</a>` : ""}
       ${whats}
     </div>
     <div class="video-acoes">
@@ -460,6 +461,9 @@ async function telaEnviar() {
         <input id="video-titulo" required maxlength="120" placeholder="Ex.: Tênis de corrida nº 38 ao 43">
         <label for="video-preco">Preço (opcional)</label>
         <input id="video-preco" inputmode="decimal" placeholder="Ex.: 149,90">
+        <label for="video-afiliado">Link de afiliado (opcional)</label>
+        <input id="video-afiliado" type="url" inputmode="url" placeholder="Cole o link do produto (Shopee, Amazon…)">
+        <label class="interruptor"><input id="video-whats" type="checkbox" checked> Mostrar botão de WhatsApp neste vídeo</label>
         <label for="video-desc">Descrição (opcional)</label>
         <textarea id="video-desc" maxlength="500" placeholder="Detalhes, tamanhos, entrega…"></textarea>
         <div class="erro" id="erro-video"></div>
@@ -557,6 +561,8 @@ async function enviarVideo(ev) {
       title: document.getElementById("video-titulo").value,
       price: document.getElementById("video-preco").value,
       description: document.getElementById("video-desc").value,
+      affiliate_url: document.getElementById("video-afiliado").value,
+      show_whatsapp: document.getElementById("video-whats").checked,
       video_url: enviado.secure_url,
       video_public_id: enviado.public_id } });
     ok.textContent = "Vídeo publicado! 🎉 Ele já aparece no feed.";
