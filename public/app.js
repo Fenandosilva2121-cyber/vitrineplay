@@ -251,7 +251,7 @@ async function telaFeed(seguindo) {
   app.className = "feed";
   app.innerHTML = `<div class="vazio"><h2>Carregando vídeos…</h2></div>`;
   try {
-    const { videos, tem_mais } = await api(seguindo ? "/seguindo" : "/feed");
+    const { videos, carrosseis: listaCarrosseis, tem_mais } = await api(seguindo ? "/seguindo" : "/feed");
     if (!videos.length) {
       app.innerHTML = `<div class="vazio"><h2>${seguindo ? "Nada por aqui ainda" : "Nenhum vídeo ainda"}</h2>
         <p>${seguindo
@@ -267,8 +267,7 @@ async function telaFeed(seguindo) {
       <a class="btn" style="margin-top:18px" href="#/entrar">Entrar</a>
       <a class="btn secundario" style="margin-top:10px" href="#/entrar?criar=1">Criar conta grátis</a>
       </div></section>` : "";
-    const carrosseis = seguindo ? [] : videos.filter((v) =>
-      v.media_type === "imagens" && v.image_urls?.length);
+    const carrosseis = seguindo ? [] : (listaCarrosseis || []).filter((v) => v.image_urls?.length);
     const bandeja = carrosseis.length ? `<section class="story-bandeja">${carrosseis.map((v) => `
       <button class="story-bolinha" data-abrir-story="${v.id}" aria-label="Abrir story: ${esc(v.title)}">
         <span class="story-anel"><img src="${esc(v.image_urls[0].url)}" alt=""></span>
@@ -276,7 +275,7 @@ async function telaFeed(seguindo) {
       </button>`).join("")}</section>` : "";
     app.innerHTML = `${bandeja}<div class="feed-lista">${videos.map(cardVideo).join("")}${trava}</div>`;
     ligarFeed();
-    const porId = new Map(videos.map((v) => [v.id, v]));
+    const porId = new Map(carrosseis.map((v) => [v.id, v]));
     document.querySelectorAll("[data-abrir-story]").forEach((b) =>
       b.addEventListener("click", () => abrirStory(porId.get(b.dataset.abrirStory))));
   } catch (e) {
