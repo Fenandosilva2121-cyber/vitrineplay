@@ -185,3 +185,38 @@ body{background:radial-gradient(1200px 600px at 80% -10%,#a855f733,#0000),radial
 .grade .mini{box-shadow:0 6px 18px #0008}
 .numeros b{font-size:22px;color:#ffb03a}
 .chip{background:linear-gradient(90deg,#26263d,#1d1d2e);border:1px solid #ffffff1f}
+
+/* ===== Tudo na lateral direita, subindo (pedido do Fernando 2026-12-23) ===== */
+.video-card::before{content:"";position:absolute;top:0;right:0;bottom:0;width:158px;z-index:1;
+  background:linear-gradient(90deg,#0000,#00000073);pointer-events:none}
+.video-card::after{z-index:1}
+.video-lateral{position:absolute;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;
+  width:106px;max-height:calc(100dvh - 148px);display:flex;flex-direction:column;align-items:center;
+  gap:9px;text-align:center;text-shadow:0 1px 6px #000}
+.video-lateral .video-loja{flex-direction:column;gap:3px;margin:0;width:100%}
+.video-lateral .perfil-botao{display:block;line-height:0}
+.video-lateral .video-loja img,.video-lateral .video-loja .avatar{width:54px;height:54px;margin:0 auto}
+.video-lateral .video-loja .nome{font-size:13px;line-height:1.15;max-width:106px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.video-lateral .video-loja .user{font-size:11px;line-height:1.15;max-width:106px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.video-lateral .video-seguidores{color:#ddd;font-size:10.5px;line-height:1.15}
+.video-lateral .btn-seguir{margin-top:4px;padding:6px 15px;font-size:11.5px}
+.video-lateral .video-acoes{position:static;display:flex;flex-direction:column;gap:9px;align-items:center}
+.video-lateral .acao{width:48px;height:48px;font-size:22px}
+.video-lateral .video-titulo{font-size:13px;line-height:1.25;width:100%;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.video-lateral .video-desc{font-size:11px;line-height:1.25;margin:0;width:100%;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.video-lateral .video-preco{margin:0;font-size:17px;padding:5px 11px;white-space:nowrap}
+.video-lateral .btn-whats{margin:0;width:100%;padding:10px 7px;border-radius:16px;
+  font-size:12.5px;line-height:1.25;text-align:center}
+.video-lateral .btn-afiliado{font-size:12.5px}
+@media(max-height:700px){
+  .video-lateral{gap:6px;bottom:calc(72px + env(safe-area-inset-bottom))}
+  .video-lateral .video-loja img,.video-lateral .video-loja .avatar{width:44px;height:44px}
+  .video-lateral .video-seguidores,.video-lateral .video-desc{display:none}
+  .video-lateral .video-acoes{gap:6px}
+  .video-lateral .acao{width:42px;height:42px;font-size:19px}
+  .video-lateral .video-titulo{-webkit-line-clamp:2}
+}

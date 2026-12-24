@@ -68,31 +68,30 @@ document.addEventListener("click", (ev) => {
 function cardVideo(v) {
   const loja = v.loja;
   const whats = (loja.whatsapp && !loja.affiliate_mode && v.show_whatsapp !== false)
-    ? `<br><a class="btn-whats" target="_blank" rel="noopener"
+    ? `<a class="btn-whats" target="_blank" rel="noopener"
          href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬 Chamar no WhatsApp</a>` : "";
   return `<section class="video-card" data-video="${v.id}">
     <video src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""}
       loop ${somLigado ? "" : "muted"} playsinline preload="metadata"></video>
-    <div class="video-info">
+    <div class="video-lateral">
       <div class="video-loja">
-        <a href="#/loja/${esc(loja.username)}">${avatarHtml(loja)}</a>
-        <div>
-          <a class="nome" href="#/loja/${esc(loja.username)}">${esc(loja.display_name)}</a>
-          <div class="user">@${esc(loja.username)} · <span data-seguidores>${loja.seguidores}</span> seguidores</div>
-        </div>
+        <a class="perfil-botao" href="#/loja/${esc(loja.username)}" aria-label="Ver perfil de ${esc(loja.display_name)}">${avatarHtml(loja)}</a>
+        <a class="nome" href="#/loja/${esc(loja.username)}">${esc(loja.display_name)}</a>
+        <div class="user">@${esc(loja.username)}</div>
+        <div class="video-seguidores"><span data-seguidores>${loja.seguidores}</span> seguidores</div>
         ${botaoSeguir(loja)}
+      </div>
+      <div class="video-acoes">
+        <button class="acao ${v.eu_curti ? "curtido" : ""}" data-curtir="${v.id}" aria-label="Curtir">
+          ♥<small data-curtidas>${v.curtidas}</small></button>
+        <button class="acao" data-som aria-label="Som ligado/desligado">🔇</button>
+        <button class="acao" data-compartilhar="${esc(loja.username)}" aria-label="Compartilhar loja">↗</button>
       </div>
       <div class="video-titulo">${esc(v.title)}</div>
       ${v.description ? `<div class="video-desc">${esc(v.description)}</div>` : ""}
       ${v.price_cents != null ? `<span class="video-preco">${preco(v.price_cents)}</span>` : ""}
-      ${v.affiliate_url ? `<br><a class="btn-whats btn-afiliado" target="_blank" rel="noopener sponsored" href="${esc(v.affiliate_url)}">🛒 Comprar pelo link</a>` : ""}
+      ${v.affiliate_url ? `<a class="btn-whats btn-afiliado" target="_blank" rel="noopener sponsored" href="${esc(v.affiliate_url)}">🛒 Comprar pelo link</a>` : ""}
       ${whats}
-    </div>
-    <div class="video-acoes">
-      <button class="acao ${v.eu_curti ? "curtido" : ""}" data-curtir="${v.id}" aria-label="Curtir">
-        ♥<small data-curtidas>${v.curtidas}</small></button>
-      <button class="acao" data-som aria-label="Som ligado/desligado">🔇</button>
-      <button class="acao" data-compartilhar="${esc(loja.username)}" aria-label="Compartilhar loja">↗</button>
     </div>
   </section>`;
 }
