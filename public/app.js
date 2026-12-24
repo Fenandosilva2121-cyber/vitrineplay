@@ -68,8 +68,8 @@ document.addEventListener("click", (ev) => {
 function cardVideo(v) {
   const loja = v.loja;
   const whats = (loja.whatsapp && !loja.affiliate_mode && v.show_whatsapp !== false)
-    ? `<a class="btn-whats" target="_blank" rel="noopener"
-         href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬 Chamar no WhatsApp</a>` : "";
+    ? `<a class="sacola-compra whats-compra" target="_blank" rel="noopener" aria-label="Chamar no WhatsApp" title="Chamar no WhatsApp"
+         href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬</a>` : "";
   return `<section class="video-card" data-video="${v.id}">
     <video src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""}
       loop ${somLigado ? "" : "muted"} playsinline preload="metadata"></video>
@@ -89,10 +89,10 @@ function cardVideo(v) {
       </div>
       <div class="video-titulo">${esc(v.title)}</div>
       ${v.description ? `<div class="video-desc">${esc(v.description)}</div>` : ""}
-      ${v.price_cents != null ? `<span class="video-preco">${preco(v.price_cents)}</span>` : ""}
-      ${v.affiliate_url ? `<a class="btn-whats btn-afiliado" target="_blank" rel="noopener sponsored" href="${esc(v.affiliate_url)}">🛒 Comprar pelo link</a>` : ""}
+      ${v.affiliate_url ? `<a class="sacola-compra" target="_blank" rel="noopener sponsored" aria-label="Comprar pelo link" title="Comprar pelo link" href="${esc(v.affiliate_url)}">🛍️</a>` : ""}
       ${whats}
     </div>
+    ${v.price_cents != null ? `<div class="video-preco-barra"><span class="video-preco">${preco(v.price_cents)}</span></div>` : ""}
   </section>`;
 }
 
