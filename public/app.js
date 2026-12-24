@@ -162,6 +162,13 @@ function ligarStory(el) {
     mostrar(i + (ev.clientX - r.left < r.width * 0.4 ? -1 : 1));
     if (visivel && !segurando) tocar();
   });
+  barras.forEach((bar, j) => {
+    bar.parentElement.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      mostrar(j);
+      if (visivel && !segurando) tocar();
+    });
+  });
   return {
     setVisivel(v) {
       visivel = v;
@@ -187,8 +194,13 @@ function ligarFeed() {
       else video.pause();
     }
   }, { threshold: [0.6] });
-  document.querySelectorAll(".video-card").forEach((card) => {
+  document.querySelectorAll(".feed-lista .video-card").forEach((card) => {
     observador.observe(card);
+    ligarCard(card);
+  });
+}
+
+function ligarCard(card) {
     const video = card.querySelector("video");
     if (video) {
       video.addEventListener("click", () => video.paused ? video.play() : video.pause());
@@ -216,7 +228,22 @@ function ligarFeed() {
       if (navigator.share) navigator.share({ title: "VitrinePlay", url: link }).catch(() => {});
       else { await navigator.clipboard.writeText(link).catch(() => {}); aviso("Link da loja copiado!"); }
     });
-  });
+
+}
+
+// Bolinhas de story no topo do feed: clicar abre o carrossel em tela cheia.
+function abrirStory(v) {
+  const viewer = document.createElement("div");
+  viewer.className = "story-viewer";
+  viewer.innerHTML = `<button class="story-fechar" aria-label="Fechar">✕</button>${cardVideo(v)}`;
+  document.body.appendChild(viewer);
+  const card = viewer.querySelector(".video-card");
+  ligarCard(card);
+  if (card._story) card._story.setVisivel(true);
+  viewer.querySelector(".story-fechar").onclick = () => {
+    if (card._story) card._story.destruir();
+    viewer.remove();
+  };
 }
 
 async function telaFeed(seguindo) {
@@ -239,8 +266,18 @@ async function telaFeed(seguindo) {
       <a class="btn" style="margin-top:18px" href="#/entrar">Entrar</a>
       <a class="btn secundario" style="margin-top:10px" href="#/entrar?criar=1">Criar conta grátis</a>
       </div></section>` : "";
-    app.innerHTML = `<div class="feed-lista">${videos.map(cardVideo).join("")}${trava}</div>`;
+    const carrosseis = seguindo ? [] : videos.filter((v) =>
+      v.media_type === "imagens" && v.image_urls?.length);
+    const bandeja = carrosseis.length ? `<section class="story-bandeja">${carrosseis.map((v) => `
+      <button class="story-bolinha" data-abrir-story="${v.id}" aria-label="Abrir story: ${esc(v.title)}">
+        <span class="story-anel"><img src="${esc(v.image_urls[0].url)}" alt=""></span>
+        <span class="story-rotulo">${esc(v.title)}</span>
+      </button>`).join("")}</section>` : "";
+    app.innerHTML = `<div class="feed-lista">${bandeja}${videos.map(cardVideo).join("")}${trava}</div>`;
     ligarFeed();
+    const porId = new Map(videos.map((v) => [v.id, v]));
+    document.querySelectorAll("[data-abrir-story]").forEach((b) =>
+      b.addEventListener("click", () => abrirStory(porId.get(b.dataset.abrirStory))));
   } catch (e) {
     if (!EU && seguindo) { location.hash = "#/entrar"; return; }
     app.innerHTML = `<div class="vazio"><h2>Ops</h2><p>${esc(e.message)}</p></div>`;

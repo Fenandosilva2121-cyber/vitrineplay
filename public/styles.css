@@ -277,3 +277,31 @@ body{background:radial-gradient(1200px 600px at 80% -10%,#a855f733,#0000),radial
 .story-barra i{background:linear-gradient(90deg,#ffb03a,#ff5e3a,#ff2e63)}
 .story-barra.feita i{background:#fff}
 .modal .story-barras{right:0}
+
+/* ===== Bandeja de bolinhas de story no topo + visualizador ===== */
+.story-bandeja{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;
+  padding:calc(64px + env(safe-area-inset-top)) 14px 12px;scroll-snap-align:start;
+  background:linear-gradient(180deg,#1a1024,#0b0b12)}
+.story-bandeja::-webkit-scrollbar{display:none}
+.story-bolinha{background:none;border:0;color:#fff;display:flex;flex-direction:column;
+  align-items:center;gap:5px;width:68px;flex:none;cursor:pointer;padding:0}
+.story-anel{display:block;padding:3px;border-radius:50%;
+  background:linear-gradient(135deg,#ffb03a,#ff5e3a,#ff2e63,#a855f7);
+  box-shadow:0 4px 16px #ff2e6355;transition:transform .15s}
+.story-bolinha:active .story-anel{transform:scale(.92)}
+.story-anel img{width:58px;height:58px;border-radius:50%;object-fit:cover;display:block;
+  border:2.5px solid #0b0b12;background:#171724}
+.story-rotulo{font-size:11px;font-weight:600;max-width:68px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
+.story-viewer{position:fixed;inset:0;z-index:70;background:#000}
+.story-viewer .video-card{height:100dvh;max-width:480px;margin:0 auto}
+.story-viewer .story-barras{top:calc(16px + env(safe-area-inset-top))}
+.story-viewer .video-preco-barra{bottom:calc(18px + env(safe-area-inset-bottom))}
+.story-viewer .video-card:has(.video-preco-barra) .video-lateral{
+  bottom:calc(80px + env(safe-area-inset-bottom))}
+.story-fechar{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:80;
+  background:#0009;color:#fff;width:42px;height:42px;border-radius:50%;font-size:18px;
+  border:1px solid #ffffff33;cursor:pointer}
+.story-barras{pointer-events:auto}
+.story-barra{position:relative;cursor:pointer}
+.story-barra::after{content:"";position:absolute;inset:-9px}
