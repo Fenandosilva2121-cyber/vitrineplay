@@ -203,7 +203,7 @@ export async function onRequest(context) {
       let carrosseis = [];
       if (caminho === "/feed") {
         const crows = await sql.query(`${SELECT_VIDEO} where v.status = 'ativo'
-          and v.media_type = 'imagens' order by v.created_at desc limit 30`);
+          and v.media_type = 'imagens' order by v.created_at desc limit 120`);
         carrosseis = await enriquecer(sql, crows, meuId);
       }
       return json({ videos: await enriquecer(sql, rows, meuId), carrosseis, tem_mais, logado: !!meuId });
