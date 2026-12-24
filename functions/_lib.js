@@ -157,3 +157,13 @@ export function midiaValida(url, publicId, cloudName, userId) {
       String(publicId || "").startsWith(`vitrineplay/${userId}/`);
   } catch { return false; }
 }
+
+// Carrossel de imagens: 1 a 10 imagens, todas da nossa nuvem e da pasta do dono.
+// Devolve a lista limpa [{url, public_id}] ou null se algo estiver errado.
+export const MAX_IMAGENS_CARROSSEL = 10;
+export function imagensCarrosselValidas(imagens, cloudName, userId) {
+  if (!Array.isArray(imagens) || imagens.length < 1 || imagens.length > MAX_IMAGENS_CARROSSEL)
+    return null;
+  const limpas = imagens.map((i) => ({ url: String(i?.url || ""), public_id: String(i?.public_id || "") }));
+  return limpas.every((i) => midiaValida(i.url, i.public_id, cloudName, userId)) ? limpas : null;
+}

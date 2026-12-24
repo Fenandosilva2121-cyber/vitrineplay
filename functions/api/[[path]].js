@@ -5,7 +5,7 @@ import {
   json, erro, hashSenha, conferirSenha, criarToken, cookieSessao, COOKIE_SAIR,
   usuarioDaRequisicao, emailValido, usernameValido, normalizarUsername,
   normalizarWhatsapp, podeSeguir, precoParaCentavos,
-  assinaturaCloudinary, capaCloudinary, midiaValida,
+  assinaturaCloudinary, capaCloudinary, midiaValida, imagensCarrosselValidas,
 } from "../_lib.js";
 
 let migrado = false;
@@ -14,6 +14,8 @@ async function migrar(sql) {
   await sql`alter table videos add column if not exists affiliate_url text`;
   await sql`alter table videos add column if not exists show_whatsapp boolean not null default true`;
   await sql`alter table profiles add column if not exists affiliate_mode boolean not null default false`;
+  await sql`alter table videos add column if not exists media_type text not null default 'video'`;
+  await sql`alter table videos add column if not exists image_urls jsonb`;
   migrado = true;
 }
 
@@ -41,6 +43,8 @@ function videoPublico(r) {
     id: r.id, title: r.title, description: r.description || "",
     price_cents: r.price_cents, status: r.status, created_at: r.created_at,
     video_url: r.video_url, affiliate_url: r.affiliate_url || null,
+    media_type: r.media_type || "video",
+    image_urls: Array.isArray(r.image_urls) ? r.image_urls : [],
     show_whatsapp: r.show_whatsapp !== false,
     cover_url: r.cover_url || null,
     curtidas: Number(r.curtidas || 0), eu_curti: Boolean(r.eu_curti),
@@ -49,7 +53,7 @@ function videoPublico(r) {
 }
 
 const SELECT_VIDEO = `
-  select v.id, v.title, v.description, v.price_cents, v.video_url, v.cover_url, v.affiliate_url, v.show_whatsapp,
+  select v.id, v.title, v.description, v.price_cents, v.video_url, v.cover_url, v.affiliate_url, v.show_whatsapp, v.media_type, v.image_urls,
          v.status, v.created_at,
          u.id as loja_id, u.role, p.username, p.display_name, p.logo_url, p.bio, p.whatsapp, p.affiliate_mode,
          (select count(*) from likes l where l.video_id = v.id) as curtidas,
@@ -280,11 +284,11 @@ export async function onRequest(context) {
       if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET)
         return erro("Cloudinary ainda não configurado no servidor.", 503);
       const b = await corpoJson(request);
-      const tipo = b.tipo === "logo" ? "image" : "video";
-      if (tipo === "video") {
+      const tipo = (b.tipo === "logo" || b.tipo === "imagem") ? "image" : "video";
+      if (b.tipo !== "logo") {
         const perfil = await meuPerfil(sql, meuId);
         if (!perfil || !["loja", "adm"].includes(perfil.role))
-          return erro("Só contas de loja podem enviar vídeos. Ative sua loja na conta.", 403);
+          return erro("Só contas de loja podem postar produtos. Ative sua loja na conta.", 403);
       }
       const timestamp = Math.floor(Date.now() / 1000);
       const folder = `vitrineplay/${meuId}`;
@@ -320,17 +324,30 @@ export async function onRequest(context) {
       const b = await corpoJson(request);
       const titulo = String(b.title || "").trim().slice(0, 120);
       if (!titulo) return erro("Informe o título do produto.");
-      if (!midiaValida(b.video_url, b.video_public_id, env.CLOUDINARY_CLOUD_NAME, meuId))
-        return erro("Vídeo inválido. Envie de novo.");
       const preco = precoParaCentavos(b.price);
       if (preco === undefined) return erro("Preço inválido.");
       let afiliado = String(b.affiliate_url || "").trim().slice(0, 500);
       if (afiliado && !/^https?:\/\//i.test(afiliado)) afiliado = "https://" + afiliado;
       if (afiliado) { try { new URL(afiliado); } catch { return erro("Link de afiliado inválido."); } }
       const mostrarWhats = b.show_whatsapp !== false;
+      const descricao = String(b.description || "").slice(0, 500);
+      if (b.media_type === "imagens") {
+        const imagens = imagensCarrosselValidas(b.images, env.CLOUDINARY_CLOUD_NAME, meuId);
+        if (!imagens) return erro("Carrossel inválido: envie de 1 a 10 imagens de novo.");
+        const [v] = await sql`insert into videos
+            (owner_id, title, description, price_cents, video_url, video_public_id, cover_url,
+             affiliate_url, show_whatsapp, media_type, image_urls)
+          values (${meuId}, ${titulo}, ${descricao}, ${preco},
+                  ${imagens[0].url}, ${imagens[0].public_id}, ${imagens[0].url},
+                  ${afiliado || null}, ${mostrarWhats}, 'imagens',
+                  ${JSON.stringify(imagens)}::jsonb) returning id`;
+        return json({ ok: true, id: v.id }, 201);
+      }
+      if (!midiaValida(b.video_url, b.video_public_id, env.CLOUDINARY_CLOUD_NAME, meuId))
+        return erro("Vídeo inválido. Envie de novo.");
       const [v] = await sql`insert into videos
           (owner_id, title, description, price_cents, video_url, video_public_id, cover_url, affiliate_url, show_whatsapp)
-        values (${meuId}, ${titulo}, ${String(b.description || "").slice(0, 500)},
+        values (${meuId}, ${titulo}, ${descricao},
                 ${preco}, ${b.video_url}, ${b.video_public_id},
                 ${capaCloudinary(b.video_url)}, ${afiliado || null}, ${mostrarWhats}) returning id`;
       return json({ ok: true, id: v.id }, 201);
@@ -347,12 +364,14 @@ export async function onRequest(context) {
     if (mVideo && (metodo === "DELETE" || metodo === "PATCH")) {
       if (!meuId) return erro("Faça login.", 401);
       const perfil = await meuPerfil(sql, meuId);
-      const [v] = await sql`select id, owner_id, video_public_id, status from videos where id = ${mVideo[1]}`;
+      const [v] = await sql`select id, owner_id, video_public_id, status, media_type, image_urls from videos where id = ${mVideo[1]}`;
       if (!v) return erro("Vídeo não encontrado.", 404);
       if (v.owner_id !== meuId && perfil.role !== "adm") return erro("Sem permissão.", 403);
       if (metodo === "DELETE") {
         await sql`delete from videos where id = ${v.id}`;
-        await apagarDoCloudinary(env, v.video_public_id, "video");
+        if (v.media_type === "imagens" && Array.isArray(v.image_urls)) {
+          for (const img of v.image_urls) await apagarDoCloudinary(env, img.public_id, "image");
+        } else await apagarDoCloudinary(env, v.video_public_id, "video");
         return json({ ok: true });
       }
       const b = await corpoJson(request);

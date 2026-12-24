@@ -243,3 +243,28 @@ body{background:radial-gradient(1200px 600px at 80% -10%,#a855f733,#0000),radial
   .video-card:has(.video-preco-barra) .video-lateral{bottom:calc(124px + env(safe-area-inset-bottom));
     max-height:calc(100dvh - 192px)}
 }
+
+/* ===== Carrossel tipo story (2026-12-23) ===== */
+.story{position:absolute;inset:0;background:#000;overflow:hidden}
+.story-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:0;transition:opacity .35s;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.story-img.ativa{opacity:1}
+.story-barras{position:absolute;top:calc(62px + env(safe-area-inset-top));left:10px;right:10px;
+  z-index:5;display:flex;gap:5px;pointer-events:none}
+.story-barra{flex:1;height:3.5px;border-radius:99px;background:#ffffff45;overflow:hidden;
+  box-shadow:0 1px 4px #0008}
+.story-barra i{display:block;height:100%;width:0;background:#fff;border-radius:99px}
+.modal .story-barras{top:12px;right:64px}
+.modal-info{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;
+  gap:12px;padding:26px 14px 14px;background:linear-gradient(#0000,#000d);color:#fff}
+.modal-info b{flex:1;min-width:0}
+.modal-preco{color:#4ade80;font-weight:900;font-size:19px;white-space:nowrap}
+.modal-info .sacola-compra{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:24px;text-decoration:none;flex:none;
+  background:linear-gradient(135deg,#ffb03a,#ff5e3a,#ff2e63);box-shadow:0 6px 22px #ff2e6388}
+.grade .mini .mini-carrossel{position:absolute;top:5px;right:5px;background:#000a;padding:2px 7px;
+  border-radius:999px;font-size:11px;font-weight:700;color:#fff}
+.previa-imagens{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.previa-imagens img{width:64px;height:64px;object-fit:cover;border-radius:10px;
+  border:2px solid #ff5e3a66}
+#tipo-envio{margin-bottom:6px}

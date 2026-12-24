@@ -4,7 +4,7 @@ import {
   hashSenha, conferirSenha, criarToken, lerToken,
   emailValido, usernameValido, normalizarUsername, podeSeguir,
   precoParaCentavos, TIPOS_VIDEO, LIMITE_VIDEO_BYTES,
-  assinaturaCloudinary, capaCloudinary, midiaValida,
+  assinaturaCloudinary, capaCloudinary, midiaValida, imagensCarrosselValidas,
 } from "../functions/_lib.js";
 
 test("senha: hash confere e senha errada falha", async () => {
@@ -78,4 +78,17 @@ test("Cloudinary: capa derivada e validação de mídia do dono", () => {
   assert.equal(midiaValida(url, "vitrineplay/outro/abc", "minhanuvem", "u1"), false);
   assert.equal(midiaValida("https://evil.com/x.mp4", "vitrineplay/u1/abc", "minhanuvem", "u1"), false);
   assert.equal(midiaValida(url, "vitrineplay/u1/abc", "outranuvem", "u1"), false);
+});
+
+test("carrossel de imagens: 1 a 10 imagens da pasta do dono", () => {
+  const img = (n) => ({
+    url: `https://res.cloudinary.com/minhanuvem/image/upload/v1/vitrineplay/u1/foto${n}.jpg`,
+    public_id: `vitrineplay/u1/foto${n}`,
+  });
+  assert.equal(imagensCarrosselValidas([img(1)], "minhanuvem", "u1").length, 1);
+  assert.equal(imagensCarrosselValidas([img(1), img(2), img(3)], "minhanuvem", "u1").length, 3);
+  assert.equal(imagensCarrosselValidas([], "minhanuvem", "u1"), null);
+  assert.equal(imagensCarrosselValidas(Array.from({ length: 11 }, (_, i) => img(i)), "minhanuvem", "u1"), null);
+  assert.equal(imagensCarrosselValidas([img(1)], "minhanuvem", "outro"), null);
+  assert.equal(imagensCarrosselValidas([{ url: "https://exemplo.com/x.jpg", public_id: "vitrineplay/u1/x" }], "minhanuvem", "u1"), null);
 });

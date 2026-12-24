@@ -50,6 +50,8 @@ create table if not exists videos (
 alter table profiles add column if not exists affiliate_mode boolean not null default false;
 alter table videos add column if not exists affiliate_url text;
 alter table videos add column if not exists show_whatsapp boolean not null default true;
+alter table videos add column if not exists media_type text not null default 'video';
+alter table videos add column if not exists image_urls jsonb;
 create index if not exists videos_feed_idx on videos (status, created_at desc);
 create index if not exists videos_owner_idx on videos (owner_id, created_at desc);
 

@@ -70,9 +70,19 @@ function cardVideo(v) {
   const whats = (loja.whatsapp && !loja.affiliate_mode && v.show_whatsapp !== false)
     ? `<a class="sacola-compra whats-compra" target="_blank" rel="noopener" aria-label="Chamar no WhatsApp" title="Chamar no WhatsApp"
          href="https://wa.me/${esc(loja.whatsapp)}?text=${encodeURIComponent("Olá! Vi o vídeo \"" + v.title + "\" no VitrinePlay e quero saber mais.")}">💬</a>` : "";
+  const imagens = (v.media_type === "imagens" && Array.isArray(v.image_urls))
+    ? v.image_urls.filter((i) => i && i.url) : [];
+  const midia = imagens.length
+    ? `<div class="story" data-story>
+         ${imagens.length > 1 ? `<div class="story-barras">${imagens.map(() =>
+           `<span class="story-barra"><i></i></span>`).join("")}</div>` : ""}
+         ${imagens.map((i, n) =>
+           `<img class="story-img ${n === 0 ? "ativa" : ""}" src="${esc(i.url)}" alt="${esc(v.title)}" loading="lazy">`).join("")}
+       </div>`
+    : `<video src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""}
+      loop ${somLigado ? "" : "muted"} playsinline preload="metadata"></video>`;
   return `<section class="video-card" data-video="${v.id}">
-    <video src="${esc(v.video_url)}" ${v.cover_url ? `poster="${esc(v.cover_url)}"` : ""}
-      loop ${somLigado ? "" : "muted"} playsinline preload="metadata"></video>
+    ${midia}
     <div class="video-lateral">
       <div class="video-loja">
         <a class="perfil-botao" href="#/loja/${esc(loja.username)}" aria-label="Ver perfil de ${esc(loja.display_name)}">${avatarHtml(loja)}</a>
@@ -84,7 +94,7 @@ function cardVideo(v) {
       <div class="video-acoes">
         <button class="acao ${v.eu_curti ? "curtido" : ""}" data-curtir="${v.id}" aria-label="Curtir">
           ♥<small data-curtidas>${v.curtidas}</small></button>
-        <button class="acao" data-som aria-label="Som ligado/desligado">🔇</button>
+        ${imagens.length ? "" : `<button class="acao" data-som aria-label="Som ligado/desligado">🔇</button>`}
         <button class="acao" data-compartilhar="${esc(loja.username)}" aria-label="Compartilhar loja">↗</button>
       </div>
       <div class="video-titulo">${esc(v.title)}</div>
@@ -96,11 +106,73 @@ function cardVideo(v) {
   </section>`;
 }
 
+// Carrossel tipo story: barrinhas em cima, passa sozinho a cada 3,5s,
+// toque na direita avanca, na esquerda volta, segurar pausa.
+function ligarStory(el) {
+  const imgs = [...el.querySelectorAll(".story-img")];
+  const barras = [...el.querySelectorAll(".story-barra i")];
+  const DUR = 3500;
+  let i = 0, timer = null, fim = 0, restante = DUR, visivel = false, segurando = false;
+  function mostrar(n) {
+    i = (n + imgs.length) % imgs.length;
+    imgs.forEach((img, j) => img.classList.toggle("ativa", j === i));
+    barras.forEach((b, j) => { b.style.width = j < i ? "100%" : "0%"; });
+    restante = DUR;
+    if (timer) fim = Date.now() + DUR;
+  }
+  function pararTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function tocar() {
+    if (timer || imgs.length < 2) return;
+    fim = Date.now() + restante;
+    timer = setInterval(() => {
+      const falta = fim - Date.now();
+      if (barras[i]) barras[i].style.width =
+        Math.min(100, Math.max(0, (1 - falta / DUR) * 100)) + "%";
+      if (falta <= 0) mostrar(i + 1);
+    }, 50);
+  }
+  function pausar() {
+    if (timer) restante = Math.max(0, fim - Date.now());
+    pararTimer();
+  }
+  let toqueX = null, toqueT = 0, suprimirClique = false;
+  el.addEventListener("pointerdown", (ev) => {
+    toqueX = ev.clientX; toqueT = Date.now(); segurando = true; pausar();
+  });
+  el.addEventListener("pointerup", (ev) => {
+    segurando = false;
+    if (Date.now() - toqueT > 280) suprimirClique = true;
+    if (toqueX != null && Math.abs(ev.clientX - toqueX) > 45) {
+      suprimirClique = true;
+      mostrar(i + (ev.clientX < toqueX ? 1 : -1));
+    }
+    toqueX = null;
+    if (visivel) tocar();
+  });
+  el.addEventListener("pointercancel", () => {
+    segurando = false; toqueX = null; if (visivel) tocar();
+  });
+  el.addEventListener("click", (ev) => {
+    if (suprimirClique) { suprimirClique = false; return; }
+    const r = el.getBoundingClientRect();
+    mostrar(i + (ev.clientX - r.left < r.width * 0.4 ? -1 : 1));
+    if (visivel && !segurando) tocar();
+  });
+  return {
+    setVisivel(v) {
+      visivel = v;
+      if (v && !segurando) tocar(); else pausar();
+    },
+    destruir() { pararTimer(); },
+  };
+}
+
 function ligarFeed() {
   if (observador) observador.disconnect();
   observador = new IntersectionObserver((entradas) => {
     for (const e of entradas) {
       const video = e.target.querySelector("video");
+      if (e.target._story) e.target._story.setVisivel(e.isIntersecting && e.intersectionRatio > 0.6);
       if (!video) continue;
       if (e.isIntersecting && e.intersectionRatio > 0.6) {
         video.muted = !somLigado;
@@ -114,15 +186,18 @@ function ligarFeed() {
   document.querySelectorAll(".video-card").forEach((card) => {
     observador.observe(card);
     const video = card.querySelector("video");
-    if (!video) return;
-    video.addEventListener("click", () => video.paused ? video.play() : video.pause());
-    card.querySelector("[data-som]").addEventListener("click", (ev) => {
+    if (video) {
+      video.addEventListener("click", () => video.paused ? video.play() : video.pause());
+      card.querySelector("[data-som]")?.addEventListener("click", (ev) => {
       somLigado = video.muted;
       localStorage.setItem("vp-som", somLigado ? "1" : "0");
       document.querySelectorAll(".video-card video").forEach((v) => v.muted = !somLigado);
       document.querySelectorAll("[data-som]").forEach((b) => b.textContent = somLigado ? "🔊" : "🔇");
-      if (somLigado) video.play().catch(() => {});
-    });
+        if (somLigado) video.play().catch(() => {});
+      });
+    }
+    const storyEl = card.querySelector("[data-story]");
+    if (storyEl) card._story = ligarStory(storyEl);
     card.querySelector("[data-curtir]").addEventListener("click", async (ev) => {
       if (!EU) { location.hash = "#/entrar"; return; }
       const botao = ev.currentTarget;
@@ -151,7 +226,7 @@ async function telaFeed(seguindo) {
           ? "Siga lojas para ver os vídeos delas nesta aba."
           : "As lojas ainda não postaram. Se você tem loja, poste o primeiro vídeo!"}</p>
         <a class="btn pequeno" style="margin-top:18px" href="#/${seguindo ? "buscar" : "conta?enviar=1"}">
-          ${seguindo ? "Buscar lojas" : "Enviar vídeo"}</a></div>`;
+          ${seguindo ? "Buscar lojas" : "Postar produto"}</a></div>`;
       return;
     }
     const trava = tem_mais ? `<section class="video-card"><div class="vazio" style="height:100%">
@@ -221,29 +296,51 @@ async function telaLoja(username) {
           href="https://wa.me/${esc(loja.whatsapp)}">💬 WhatsApp da loja</a></div>` : ""}
       </div>
       <div class="grade">${videos.map((v) => `
-        <button class="mini" data-abrir-video="${esc(v.video_url)}" data-titulo="${esc(v.title)}">
+        <button class="mini" data-abrir="${v.id}">
           ${v.cover_url ? `<img src="${esc(v.cover_url)}" alt="">`
             : `<video src="${esc(v.video_url)}#t=0.1" muted playsinline preload="metadata"></video>`}
+          ${v.media_type === "imagens" ? `<span class="mini-carrossel">🖼️ ${v.image_urls?.length || 1}</span>` : ""}
           ${v.status === "oculto" ? `<span class="oculto">oculto</span>` : ""}
           <span class="mini-titulo">${esc(v.title)}${v.price_cents != null ? " · " + preco(v.price_cents) : ""}</span>
         </button>`).join("") || `<p class="suave">Nenhum vídeo postado ainda.</p>`}
       </div></div>`;
-    ligarGrade();
+    ligarGrade(videos);
   } catch (e) {
     app.innerHTML = `<div class="vazio"><h2>Perfil não encontrado</h2><p>${esc(e.message)}</p></div>`;
   }
 }
 
-function ligarGrade() {
-  document.querySelectorAll("[data-abrir-video]").forEach((b) =>
+function ligarGrade(videos) {
+  const porId = new Map((videos || []).map((v) => [v.id, v]));
+  document.querySelectorAll("[data-abrir]").forEach((b) =>
     b.addEventListener("click", () => {
+      const v = porId.get(b.dataset.abrir);
+      if (!v) return;
+      const imagens = (v.media_type === "imagens" && Array.isArray(v.image_urls))
+        ? v.image_urls.filter((i) => i && i.url) : [];
       const modal = document.createElement("div");
       modal.className = "modal";
       modal.innerHTML = `<div class="caixa">
         <button class="fechar" aria-label="Fechar">✕</button>
-        <video src="${esc(b.dataset.abrirVideo)}" controls autoplay playsinline></video></div>`;
-      modal.querySelector(".fechar").onclick = () => modal.remove();
-      modal.onclick = (ev) => { if (ev.target === modal) modal.remove(); };
+        ${imagens.length
+          ? `<div class="story" data-story>
+               ${imagens.length > 1 ? `<div class="story-barras modal-barras">${imagens.map(() =>
+                 `<span class="story-barra"><i></i></span>`).join("")}</div>` : ""}
+               ${imagens.map((i, n) =>
+                 `<img class="story-img ${n === 0 ? "ativa" : ""}" src="${esc(i.url)}" alt="${esc(v.title)}">`).join("")}
+             </div>`
+          : `<video src="${esc(v.video_url)}" controls autoplay playsinline></video>`}
+        <div class="modal-info"><b>${esc(v.title)}</b>
+          ${v.price_cents != null ? `<span class="modal-preco">${preco(v.price_cents)}</span>` : ""}
+          ${v.affiliate_url ? `<a class="sacola-compra" target="_blank" rel="noopener sponsored"
+            aria-label="Comprar pelo link" title="Comprar pelo link" href="${esc(v.affiliate_url)}">🛍️</a>` : ""}
+        </div></div>`;
+      const storyEl = modal.querySelector("[data-story]");
+      const story = storyEl ? ligarStory(storyEl) : null;
+      if (story) story.setVisivel(true);
+      const fechar = () => { if (story) story.destruir(); modal.remove(); };
+      modal.querySelector(".fechar").onclick = fechar;
+      modal.onclick = (ev) => { if (ev.target === modal) fechar(); };
       document.body.appendChild(modal);
     }));
 }
@@ -459,12 +556,25 @@ async function telaEnviar() {
   }
   app.innerHTML = `<div class="pagina">
     <div class="cartao" id="enviar">
-      <h2>📹 Enviar vídeo de produto</h2>
-      <form id="form-video">
-        <label for="video-arquivo">Vídeo (até 2 minutos; o ideal é até 60 segundos)</label>
-        <label class="btn secundario" for="video-arquivo" id="btn-escolher-video">📁 Escolher vídeo do celular</label>
-        <div class="suave" id="nome-arquivo"></div>
-        <input id="video-arquivo" type="file" accept="video/*" required>
+      <h2>📹 Enviar produto</h2>
+      <form id="form-video" data-tipo="video">
+        <div class="tipo-escolha" id="tipo-envio">
+          <button type="button" data-tipo-envio="video" class="ativo">📹 Vídeo<small>vídeo do produto</small></button>
+          <button type="button" data-tipo-envio="imagens">🖼️ Carrossel<small>imagens tipo story</small></button>
+        </div>
+        <div id="campo-video">
+          <label for="video-arquivo">Vídeo (até 2 minutos; o ideal é até 60 segundos)</label>
+          <label class="btn secundario" for="video-arquivo" id="btn-escolher-video">📁 Escolher vídeo do celular</label>
+          <div class="suave" id="nome-arquivo"></div>
+          <input id="video-arquivo" type="file" accept="video/*">
+        </div>
+        <div id="campo-imagens" hidden>
+          <label for="imagens-arquivo">Imagens do carrossel (até 10, na ordem que vão passar)</label>
+          <label class="btn secundario" for="imagens-arquivo">🖼️ Escolher imagens do celular</label>
+          <div class="previa-imagens" id="previa-imagens"></div>
+          <div class="suave" id="nome-imagens"></div>
+          <input id="imagens-arquivo" type="file" accept="image/*" multiple>
+        </div>
         <label for="video-titulo">Título do produto</label>
         <input id="video-titulo" required maxlength="120" placeholder="Ex.: Tênis de corrida nº 38 ao 43">
         <label for="video-preco">Preço (opcional)</label>
@@ -478,13 +588,30 @@ async function telaEnviar() {
         <div class="sucesso" id="ok-video"></div>
         <button class="btn" type="submit" id="btn-enviar">Publicar vídeo</button>
       </form></div>
-    <div class="cartao"><h2>Meus vídeos</h2><div id="meus-videos">
+    <div class="cartao"><h2>Minhas postagens</h2><div id="meus-videos">
       <p class="suave">Carregando…</p></div></div>
   </div>`;
   document.getElementById("form-video").onsubmit = enviarVideo;
   document.getElementById("video-arquivo").onchange = (ev) => {
     const f = ev.target.files[0];
     document.getElementById("nome-arquivo").textContent = f ? "Selecionado: " + f.name : "";
+  };
+  document.querySelectorAll("[data-tipo-envio]").forEach((b) => b.onclick = () => {
+    const tipo = b.dataset.tipoEnvio;
+    document.getElementById("form-video").dataset.tipo = tipo;
+    document.querySelectorAll("[data-tipo-envio]").forEach((x) =>
+      x.classList.toggle("ativo", x === b));
+    document.getElementById("campo-video").hidden = tipo !== "video";
+    document.getElementById("campo-imagens").hidden = tipo !== "imagens";
+    document.getElementById("btn-enviar").textContent =
+      tipo === "imagens" ? "Publicar carrossel" : "Publicar vídeo";
+  });
+  document.getElementById("imagens-arquivo").onchange = (ev) => {
+    const arquivos = [...ev.target.files].slice(0, 10);
+    document.getElementById("nome-imagens").textContent = arquivos.length
+      ? `${arquivos.length} imagem(ns) selecionada(s), na ordem escolhida.` : "";
+    document.getElementById("previa-imagens").innerHTML = arquivos.map((f) =>
+      `<img src="${URL.createObjectURL(f)}" alt="">`).join("");
   };
   carregarMeusVideos();
 }
@@ -546,12 +673,44 @@ async function reduzirImagem(arquivo, maxLado) {
 
 async function enviarVideo(ev) {
   ev.preventDefault();
-  const arquivo = document.getElementById("video-arquivo").files[0];
   const erro = document.getElementById("erro-video");
   const ok = document.getElementById("ok-video");
   const botao = document.getElementById("btn-enviar");
   erro.style.display = "none"; ok.style.display = "none";
   const falhar = (msg) => { erro.textContent = msg; erro.style.display = "block"; };
+  const dadosComuns = () => ({
+    title: document.getElementById("video-titulo").value,
+    price: document.getElementById("video-preco").value,
+    description: document.getElementById("video-desc").value,
+    affiliate_url: document.getElementById("video-afiliado").value,
+    show_whatsapp: document.getElementById("video-whats").checked,
+  });
+  if (ev.target.dataset.tipo === "imagens") {
+    const arquivos = [...document.getElementById("imagens-arquivo").files].slice(0, 10);
+    if (!arquivos.length) return falhar("Escolha pelo menos 1 imagem do carrossel.");
+    botao.disabled = true;
+    try {
+      const imagens = [];
+      for (let n = 0; n < arquivos.length; n++) {
+        botao.textContent = `Enviando imagem ${n + 1} de ${arquivos.length}…`;
+        const reduzida = await reduzirImagem(arquivos[n], 1600);
+        const enviada = await enviarAoCloudinary(reduzida, "imagem");
+        imagens.push({ url: enviada.secure_url, public_id: enviada.public_id });
+      }
+      botao.textContent = "Publicando…";
+      await api("/videos", { method: "POST", body: {
+        ...dadosComuns(), media_type: "imagens", images: imagens } });
+      ok.textContent = "Carrossel publicado! 🎉 Ele já aparece no feed, tipo story.";
+      ok.style.display = "block";
+      ev.target.reset();
+      document.getElementById("previa-imagens").innerHTML = "";
+      document.getElementById("nome-imagens").textContent = "";
+      carregarMeusVideos();
+    } catch (e) { falhar(e.message); }
+    botao.disabled = false; botao.textContent = "Publicar carrossel";
+    return;
+  }
+  const arquivo = document.getElementById("video-arquivo").files[0];
   if (!arquivo) return falhar("Escolha o arquivo de vídeo.");
   if (arquivo.size > 100 * 1024 * 1024)
     return falhar("Vídeo muito grande (máx. 100 MB). Grave até uns 60 segundos.");
@@ -566,11 +725,7 @@ async function enviarVideo(ev) {
       (pct) => { botao.textContent = `Enviando vídeo… ${pct}%`; });
     botao.textContent = "Publicando…";
     await api("/videos", { method: "POST", body: {
-      title: document.getElementById("video-titulo").value,
-      price: document.getElementById("video-preco").value,
-      description: document.getElementById("video-desc").value,
-      affiliate_url: document.getElementById("video-afiliado").value,
-      show_whatsapp: document.getElementById("video-whats").checked,
+      ...dadosComuns(),
       video_url: enviado.secure_url,
       video_public_id: enviado.public_id } });
     ok.textContent = "Vídeo publicado! 🎉 Ele já aparece no feed.";
@@ -593,7 +748,8 @@ async function carregarMeusVideos() {
         ${v.cover_url ? `<img src="${esc(v.cover_url)}" alt="">` : `<div class="sem-capa"></div>`}
         <div class="info">
           <b>${esc(v.title)}</b>
-          <div class="suave">${v.price_cents != null ? preco(v.price_cents) + " · " : ""}
+          <div class="suave">${v.media_type === "imagens" ? `🖼️ carrossel ${v.image_urls?.length || 1} fotos · ` : "📹 vídeo · "}
+            ${v.price_cents != null ? preco(v.price_cents) + " · " : ""}
             ♥ ${v.curtidas} · ${v.status === "oculto" ? "oculto" : "no ar"}</div>
           <div class="acoes-linha">
             <button class="chip" data-alternar="${v.id}" data-status="${v.status}">
