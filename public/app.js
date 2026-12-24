@@ -116,7 +116,11 @@ function ligarStory(el) {
   function mostrar(n) {
     i = (n + imgs.length) % imgs.length;
     imgs.forEach((img, j) => img.classList.toggle("ativa", j === i));
-    barras.forEach((b, j) => { b.style.width = j < i ? "100%" : "0%"; });
+    barras.forEach((bar, j) => {
+      bar.style.width = j < i ? "100%" : "0%";
+      bar.parentElement.classList.toggle("atual", j === i);
+      bar.parentElement.classList.toggle("feita", j < i);
+    });
     restante = DUR;
     if (timer) fim = Date.now() + DUR;
   }

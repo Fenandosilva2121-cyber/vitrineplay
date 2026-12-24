@@ -268,3 +268,12 @@ body{background:radial-gradient(1200px 600px at 80% -10%,#a855f733,#0000),radial
 .previa-imagens img{width:64px;height:64px;object-fit:cover;border-radius:10px;
   border:2px solid #ff5e3a66}
 #tipo-envio{margin-bottom:6px}
+
+/* ===== Bolinhas de story no topo do carrossel (pedido do Fernando) ===== */
+.story-barras{justify-content:center;gap:8px;left:0;right:0}
+.story-barra{flex:none;width:10px;height:10px;border-radius:50%;background:#ffffff4d;
+  border:1.5px solid #ffffffd9;box-shadow:0 1px 5px #000a;transition:transform .25s}
+.story-barra.atual{transform:scale(1.5);border-color:#ffb03a}
+.story-barra i{background:linear-gradient(90deg,#ffb03a,#ff5e3a,#ff2e63)}
+.story-barra.feita i{background:#fff}
+.modal .story-barras{right:0}
