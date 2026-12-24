@@ -305,3 +305,11 @@ body{background:radial-gradient(1200px 600px at 80% -10%,#a855f733,#0000),radial
 .story-barras{pointer-events:auto}
 .story-barra{position:relative;cursor:pointer}
 .story-barra::after{content:"";position:absolute;inset:-9px}
+
+/* Bandeja fixa no topo: feed ocupa o resto da tela, card nao corta embaixo */
+#app.feed{display:flex;flex-direction:column;height:100dvh}
+#app.feed .feed-lista{flex:1;height:auto;min-height:0}
+#app.feed .video-card{height:100%}
+.story-bandeja{flex:none}
+.feed-lista .story-barras{top:14px}
+.story-barra::after{inset:-13px}

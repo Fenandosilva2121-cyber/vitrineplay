@@ -165,6 +165,7 @@ function ligarStory(el) {
   barras.forEach((bar, j) => {
     bar.parentElement.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      suprimirClique = false;
       mostrar(j);
       if (visivel && !segurando) tocar();
     });
@@ -273,7 +274,7 @@ async function telaFeed(seguindo) {
         <span class="story-anel"><img src="${esc(v.image_urls[0].url)}" alt=""></span>
         <span class="story-rotulo">${esc(v.title)}</span>
       </button>`).join("")}</section>` : "";
-    app.innerHTML = `<div class="feed-lista">${bandeja}${videos.map(cardVideo).join("")}${trava}</div>`;
+    app.innerHTML = `${bandeja}<div class="feed-lista">${videos.map(cardVideo).join("")}${trava}</div>`;
     ligarFeed();
     const porId = new Map(videos.map((v) => [v.id, v]));
     document.querySelectorAll("[data-abrir-story]").forEach((b) =>
